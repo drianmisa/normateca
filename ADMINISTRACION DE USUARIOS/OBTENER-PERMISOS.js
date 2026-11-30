@@ -353,26 +353,6 @@
                 Ver PDF
               </label>
   
-              <label
-                style="
-                  display: flex;
-                  align-items: center;
-                  gap: 6px;
-                  margin: 0;
-                  cursor: not-allowed;
-                  font-size: 13px;
-                  font-weight: 600;
-                "
-              >
-                <input
-                  type="checkbox"
-                  class="check-permiso-descargar"
-                  data-id="${norma.id}"
-                  disabled
-                >
-  
-                Descargar
-              </label>
             </div>
           </div>
         </div>
