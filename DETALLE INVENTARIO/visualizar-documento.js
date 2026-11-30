@@ -298,8 +298,14 @@ async function abrirVistaPreviaInventario(boton) {
 
     const nombre = datosBoton.nombre || nombreArchivo;
 
+    const nombreVisor = esDocumento
+        ? String(nombreArchivo || nombre || titulo)
+            .replace(/\.(?:pdf|docx?|xlsx?|xlsm|pptx?|zip|csv|txt|rtf|odt|ods|odp|png|jpe?g)\s*$/i, "")
+            .trimEnd()
+        : nombre;
+
     const tituloVisor = esDocumento
-        ? nombreArchivo || titulo || "Documento"
+        ? nombreVisor || "Documento"
         : tituloNorma || titulo || codigo || "Documento";
 
     const nombreBitacora = esDocumento
@@ -565,7 +571,7 @@ async function abrirVistaPreviaInventario(boton) {
 
             ruta: datosBoton.ruta || rutaDocumentoVisor,
 
-            nombre: nombre,
+            nombre: nombreVisor,
 
             nombreArchivo: nombreArchivo,
 
