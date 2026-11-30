@@ -221,8 +221,7 @@
         });
     }
     function crearCheckActivarLogin(usuario) {
-        if (!usuario.isBloqueo) return "";
-        const deshabilitado = esLectorNORMATECA ||
+        const deshabilitado = !usuario.isBloqueo || esLectorNORMATECA ||
             (esAdministradorNORMATECA && String(usuario.rol).trim().toLowerCase() === "administrador");
         return `<input type="checkbox"
             class="check-activar-login-usuario"
@@ -278,7 +277,6 @@
               </td>
       
               <td>
-                <div class="d-flex align-items-center" style="gap:12px;">
                 <div class="form-check form-switch">
                     <input
                         class="form-check-input switch-activo-usuario"
@@ -304,8 +302,10 @@
                 }
                     >
                 </div>
+              </td>
+
+              <td class="text-center">
                 ${crearCheckActivarLogin(usuario)}
-                </div>
               </td>
       
               <td>
@@ -352,6 +352,11 @@
                 {
                     titulo: "Activo",
                     ordenar: false,
+                },
+                {
+                    titulo: "Desbloquear",
+                    ordenar: false,
+                    centerText: true,
                 },
                 {
                     titulo: "Acciones",
