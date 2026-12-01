@@ -132,23 +132,38 @@
                 `/api/v1/inventario/detalle/${idDocumento}`
             );
 
+            const statusDetalle = Number(response?.data?.errorMessageDTO?.statusCode ||
+                response?.data?.statusCode || response?.status);
+            const contenidoNoEncontrado = statusDetalle === 404 &&
+                String(response?.data?.errorMessageDTO?.message || response?.data?.message || "")
+                    .trim().toLowerCase() === "contenido no encontrado";
+            if (contenidoNoEncontrado) {
+                response.data = { ...response.data, dataResponse: [] };
+            }
+
             const esAdmin = await obtenerPermisoAdminNormateca();
 
             const dataResponse = response?.data?.dataResponse;
 
-            const detalle = Array.isArray(dataResponse)
+            const detalleRecibido = Array.isArray(dataResponse)
                 ? dataResponse[0]
                 : dataResponse;
+            // En el 404 conocido continuar por el renderizado normal con filas vacías.
+            const detalle = detalleRecibido || (contenidoNoEncontrado ? {} : null);
 
             if (!detalle) {
-                console.warn("No se recibió información del detalle.");
+                if (!contenidoNoEncontrado) console.warn("No se recibió información del detalle.");
                 window.ocultarLoaderPeticion();
-                return;
+                return response?.data;
             }
 
-            pintarEncabezadoDetalle(detalle, esAdmin, esHistorico);
+            if (!contenidoNoEncontrado) {
+                pintarEncabezadoDetalle(detalle, esAdmin, esHistorico);
+            } else {
+                document.getElementById("detalle-documento-header")?.remove();
+            }
 
-            const tipo = String(detalle.tipo || "").trim().toUpperCase();
+            const tipo = contenidoNoEncontrado ? "NORMA" : String(detalle.tipo || "").trim().toUpperCase();
             const esVerdadero = (valor) => [true, "true", 1, "1"].includes(valor);
             const tieneNormas = esVerdadero(detalle.tieneNormasAdjuntas) ||
                 (Array.isArray(detalle.normasAdjuntas) && detalle.normasAdjuntas.length > 0);
@@ -191,17 +206,18 @@
             }
 
             const vistas = [];
-            if (!esHistorico && tipo === "NORMA") {
+            const mostrarTablas = !esHistorico || contenidoNoEncontrado;
+            if (mostrarTablas && tipo === "NORMA") {
                 const normasAdjuntas = obtenerRecursosPorTipo({
                     ...detalle, tieneNormasAdjuntas: true, tieneFormatosAdjuntos: false,
                 });
                 vistas.push({ formatos: false, recursos: normasAdjuntas });
                 vistas.push({ formatos: true, recursos: recursosFormatos });
-            } else if (!esHistorico) {
+            } else if (mostrarTablas) {
                 vistas.push({ formatos: false, recursos: obtenerRecursosPorTipo(detalle) });
             }
             const contenedorPrincipal = document.querySelector("#tabla-dinamica");
-            // En histórico conservar únicamente la cabecera principal.
+            // En histórico con datos conservar solo la cabecera; el 404 muestra tablas vacías.
             Array.from(contenedorPrincipal?.children || []).forEach(function (elemento) {
                 if (elemento.id === "detalle-documento-header") return;
                 if (vistas.length === 0) {
@@ -959,7 +975,7 @@
             aplicarEstilosDetalleTabla(selectorTabla);
             const contenedorVista = document.querySelector(selectorTabla);
             contenedorVista?.querySelector(".acciones-agregar-formato-norma")?.remove();
-            if (esVistaFormatosNorma && esAdmin && !esHistorico && contenedorVista) {
+            if (esVistaFormatosNorma && esAdmin && !esHistorico && !contenidoNoEncontrado && contenedorVista) {
                 const acciones = document.createElement("div");
                 acciones.className = "acciones-agregar-formato-norma d-flex justify-content-end mb-3";
                 acciones.innerHTML = `
@@ -988,7 +1004,9 @@
                     "Obtener detalle de inventario",
                     "Se consulta el detalle del documento",
                     response?.data?.statusCode ?? 200,
-                    JSON.stringify(response?.data?.message || "Consulta exitosa")
+                    JSON.stringify(contenidoNoEncontrado
+                        ? response.data.errorMessageDTO?.message || "Contenido no encontrado"
+                        : response?.data?.message || "Consulta exitosa")
                 );
             }
 
