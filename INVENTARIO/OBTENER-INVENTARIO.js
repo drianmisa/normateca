@@ -215,14 +215,15 @@
                     const botonEngraneNorma = esNorma
                         ? `
                           <div
-                            class="acciones-inventario acciones-norma-externas"
+                            class="acciones-engrane-inventario acciones-norma-externas"
                             data-tipo-registro="${tipoRegistro}"
-                            style="display:${isUpdate ? "inline-flex" : "none"
-                        } !important;"
+                            style="display:inline-flex !important;"
                           >
                             <button
                               type="button"
-                              class="btn btn-link p-0 editar-norma-inv"
+                              class="btn btn-link p-0 ${isUpdate ? "editar-norma-inv" : "text-muted"}"
+                          aria-disabled="${!isUpdate}"
+                          ${!isUpdate ? "disabled" : ""}
                               data-id="${idDocumento}"
                               data-contenido-id="${idDocumento}"
                               data-codigo="${item.codigo ?? ""}"
@@ -302,6 +303,7 @@
                               <input
                                 type="checkbox"
                                 class="check-acciones-inventario"
+                                data-titulo="${item.titulo ?? ""}"
                                 data-id="${idDocumento}"
                                 data-tipo-registro="${tipoRegistro}"
                                 data-is-update="${isUpdate}"
@@ -309,12 +311,12 @@
                                 title="Actualizar vigencia"
                                 ${isUpdate ? "checked" : ""}
                               >
-                              ${botonEngraneNorma}
                               </div>
                             `
                                 : ""
                             }
                     </td>
+                    <td class="text-center">${botonEngraneNorma}</td>
                   `
                             : ""
                         }
@@ -644,6 +646,10 @@
                 columnas.push({
                     titulo: "Actualizar",
                     ordenar: false,
+                }, {
+                    titulo: "Acción",
+                    ordenar: false,
+                    centerText: true,
                 });
             }
 

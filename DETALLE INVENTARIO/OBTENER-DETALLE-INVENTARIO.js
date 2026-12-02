@@ -531,14 +531,15 @@
                         const botonEngraneNormaAdjunta = esNormaAdjunta
                             ? `
                       <div
-                        class="acciones-inventario acciones-norma-adjunta"
+                        class="acciones-engrane-inventario acciones-norma-adjunta"
                         data-tipo-registro="NORMA_ADJUNTA"
-                        style="display:${isUpdate ? "inline-flex" : "none"
-                            } !important;"
+                        style="display:inline-flex !important;"
                       >
                         <button
                           type="button"
-                          class="btn btn-link p-0 editar-norma-inv"
+                          class="btn btn-link p-0 ${isUpdate ? "editar-norma-inv" : "text-muted"}"
+                          aria-disabled="${!isUpdate}"
+                          ${!isUpdate ? "disabled" : ""}
                           data-id="${idDocumento}"
                           data-version-id="${item.versionId ?? ""}"
                           data-id-padre="${item.idPadre ?? ""}"
@@ -636,9 +637,9 @@
                               data-titulo="${item.titulo ?? item.nombre ?? ""}"
                               ${isUpdate ? "checked" : ""}
                             >
-                            ${botonEngraneNormaAdjunta}
                           </div>
                         </td>
+                        <td class="text-center">${botonEngraneNormaAdjunta}</td>
                       `
                                 : ""
                             }
@@ -686,6 +687,10 @@
                     columnasNorma.push({
                         titulo: "Actualizar",
                         ordenar: false,
+                    }, {
+                        titulo: "Acción",
+                        ordenar: false,
+                        centerText: true,
                     });
                 }
 
