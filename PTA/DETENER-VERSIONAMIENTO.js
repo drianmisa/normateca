@@ -142,8 +142,8 @@ async function detenerVersionamientoInventario(check) {
             abrirModal({
                 paso: 1,
                 titulo: "Detener versionamiento",
-                contenido: "¿Deseas detener el versionamiento de esta norma?",
-                contenido1: tituloNorma,
+                contenido: `¿Está seguro de que desea detener el versionamiento de esta norma? ${tituloNorma}`,
+                contenido1: 'El registro pasará a Histórico y dejará de estar disponible en el Inventario y en el PTA. Esta acción no es reversible.' ,
                 btnAceptar: "Aceptar",
                 btnCerrar: "Cancelar",
                 onAceptar: function (ok) {
