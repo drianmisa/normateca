@@ -795,14 +795,10 @@ function formatearFecha(fecha) {
         return "";
     }
 
-    const soloFecha = String(fecha).split("T")[0];
-    const partes = soloFecha.split("-");
-
-    if (partes.length !== 3) {
-        return fecha;
-    }
-
-    const [anio, mes, dia] = partes;
-
-    return `${dia}-${mes}-${anio}`;
+    const valor = String(fecha).trim();
+    const iso = valor.match(/^(\d{4})[-\/](\d{2})[-\/](\d{2})(?:T|\s|$)/);
+    if (iso) return `${iso[3]}-${iso[2]}-${iso[1]}`;
+    const local = valor.match(/^(\d{2})[-\/](\d{2})[-\/](\d{4})(?:T|\s|$)/);
+    if (local) return `${local[1]}-${local[2]}-${local[3]}`;
+    return valor;
 }

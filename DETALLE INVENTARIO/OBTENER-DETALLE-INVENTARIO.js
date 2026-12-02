@@ -602,7 +602,7 @@
                       "
                     >
                       ${semaforo(
-                                item.vigencia,
+                                formatearFechaDetalle(item.vigencia),
                                 item.semaforo,
                                 esAdmin && isUpdate,
                                 vigenciaManual
@@ -611,7 +611,7 @@
         
                     ${esAdmin
                                 ? `<td>
-                      ${formatearFechaDetalle(item.fechaModificacion, "/")}
+                      ${formatearFechaDetalle(item.fechaModificacion)}
                     </td>`
                                 : ""
                             }
@@ -904,8 +904,7 @@
                     ${esAdmin
                             ? `<td>
                       ${formatearFechaDetalle(
-                                item.fechaModificacion ?? item.fechaActualizacion,
-                                "/"
+                                item.fechaModificacion ?? item.fechaActualizacion
                             )}
                     </td>`
                             : ""
@@ -1451,7 +1450,7 @@
             day: "2-digit",
             month: "2-digit",
             year: "numeric",
-        });
+        }).replace(/\//g, separador);
     }
 
     function iconoArchivoPorTipo(tipo) {
