@@ -212,26 +212,30 @@
             const slideAdmin = document.querySelector(".slide-administracion");
             const slidePTA = document.querySelector(".slider-pta");
 
-            if (!slideAdmin) return;
+            if (!slideAdmin && !slidePTA) return;
 
             /*
              * Se oculta temporalmente mientras el método global
              * y userGroups terminan de cargarse.
              */
-            slideAdmin.style.display = "none";
-            slidePTA.style.display = "none";
+            if (slideAdmin) slideAdmin.style.display = "none";
+            if (slidePTA) slidePTA.style.display = "none";
 
             for (let i = 0; i < intentos; i++) {
                 if (typeof window.usuarioEsAdminNormateca === "function") {
                     const esAdministrador =
                         await window.usuarioEsAdminNormateca();
+                    const esLector = window.obtenerRolNORMATECA?.()?.permisos === 1;
 
                     if (esAdministrador) {
-                        slideAdmin.style.display = "";
-                        slidePTA.style.display = "";
+                        if (slideAdmin) slideAdmin.style.display = "";
                     } else {
-                        slideAdmin.remove();
-                        slidePTA.remove();
+                        slideAdmin?.remove();
+                    }
+                    if (esAdministrador || esLector) {
+                        if (slidePTA) slidePTA.style.display = "";
+                    } else {
+                        slidePTA?.remove();
                     }
 
                     return;
@@ -246,7 +250,7 @@
              * Si el método global no estuvo disponible después
              * de todos los intentos, se elimina el slide.
              */
-            slideAdmin.remove();
+            slideAdmin?.remove();
         }
 
         async function sliderControls() {
