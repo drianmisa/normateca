@@ -104,7 +104,24 @@
         return cargaDetallePendiente;
     }
 
+    function mostrarBotonRegresarDetalle() {
+        const contenedor = document.getElementById("tabla-dinamica");
+        if (!contenedor) return;
+        let barra = contenedor.querySelector("#detalle-inventario-regresar");
+        if (!barra) {
+            barra = document.createElement("div");
+            barra.id = "detalle-inventario-regresar";
+            barra.className = "pt-5 mb-4 d-flex justify-content-start";
+            barra.innerHTML = `<button type="button" class="btn btn-primary btn-regresar">
+                <i class="bi bi-arrow-left"></i> Regresar
+            </button>`;
+            contenedor.prepend(barra);
+        }
+        barra.hidden = false;
+    }
+
     async function cargarInformacionDetalle() {
+        mostrarBotonRegresarDetalle();
         window.mostrarLoaderPeticion();
 
         try {
@@ -219,7 +236,7 @@
             const contenedorPrincipal = document.querySelector("#tabla-dinamica");
             // En histórico con datos conservar solo la cabecera; el 404 muestra tablas vacías.
             Array.from(contenedorPrincipal?.children || []).forEach(function (elemento) {
-                if (elemento.id === "detalle-documento-header") return;
+                if (elemento.id === "detalle-documento-header" || elemento.id === "detalle-inventario-regresar") return;
                 if (vistas.length === 0) {
                     if (!elemento.hidden) elemento.dataset.ocultoPorHistorico = "true";
                     elemento.hidden = true;
@@ -1135,25 +1152,9 @@
 
         const bloque = document.createElement("div");
         bloque.id = "detalle-documento-header";
-        bloque.className = "pt-5 pb-4";
+        bloque.className = "pb-4";
 
         bloque.innerHTML = `
-              <div class="mb-4 d-flex justify-content-between">
-                <button type="button" class="btn btn-primary btn-regresar">
-                  <i class="bi bi-arrow-left"></i> Regresar
-                </button>
-          
-                ${!esDocumento
-                ? `
-               `
-                : esFormato
-                    ? `
-          
-                        `
-                    : ""
-            }
-              </div>
-          
               <div class="d-flex align-items-start gap-3">
                 <div class="detalle-card-doc d-flex align-items-center justify-content-between position-relative">
           
@@ -1242,7 +1243,9 @@
         // Conservar la cabecera dentro del contenedor original y antes del título de normas.
         const contenedorTabla = document.querySelector("#tabla-dinamica");
         if (contenedorTabla) {
-            contenedorTabla.prepend(bloque);
+            const barraRegresar = contenedorTabla.querySelector("#detalle-inventario-regresar");
+            if (barraRegresar) barraRegresar.insertAdjacentElement("afterend", bloque);
+            else contenedorTabla.prepend(bloque);
         } else {
             hrRed.insertAdjacentElement("afterend", bloque);
         }
