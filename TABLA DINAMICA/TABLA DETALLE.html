@@ -490,7 +490,7 @@ ${config.columnas
     }
 
     function obtenerTextoBusqueda() {
-      const inputs = contenedor.querySelectorAll(config.inputsBusqueda);
+      const inputs = document.querySelectorAll(config.inputsBusqueda);
 
       return Array.from(inputs)
         .map((i) => normalizarTextoBusqueda(i.value))
@@ -689,7 +689,7 @@ ${config.columnas
     }
 
     /* BUSQUEDA */
-    contenedor.querySelectorAll(config.inputsBusqueda).forEach((input) => {
+    document.querySelectorAll(config.inputsBusqueda).forEach((input) => {
       input.oninput = () => {
         input.value = normalizarTextoBusqueda(input.value);
 

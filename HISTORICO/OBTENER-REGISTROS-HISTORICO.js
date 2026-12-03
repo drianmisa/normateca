@@ -686,6 +686,8 @@
     function documentosUso(norma) {
         const contenidoId =
             norma.contenidoId ?? "";
+        const versionId =
+            norma.versionId ?? "";
 
         const tieneNormasAdjuntas =
             norma.tieneNormasAdjuntas === true;
@@ -696,8 +698,8 @@
             title="Ver documentos adjuntos"
             aria-label="Ver documentos adjuntos"
             href="/web/normateca/detalle-inventario?id=${encodeURIComponent(
-                contenidoId
-            )}&historico=true"
+                versionId
+            )}&contenidoId=${encodeURIComponent(contenidoId)}&historico=true"
             class="d-inline-flex align-items-center justify-content-center"
           >
             <i

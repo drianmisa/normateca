@@ -128,11 +128,13 @@
             sessionStorage.setItem("functional-id", "Consulta inventario Normativas");
 
             const params = new URLSearchParams(window.location.search);
-            const idDocumento = params.get("id");
             const esHistorico = params.get("historico") === "true";
+            const idDocumento = esHistorico ? params.get("contenidoId") : params.get("id");
 
             if (!idDocumento) {
-                console.warn("No se encontró el parámetro 'id' en la URL.");
+                console.warn(esHistorico
+                    ? "No se encontró el parámetro 'contenidoId' en la URL."
+                    : "No se encontró el parámetro 'id' en la URL.");
                 window.ocultarLoaderPeticion();
                 return;
             }
@@ -146,7 +148,9 @@
 
             const response = await window.apiFetch(
                 "normativas",
-                `/api/v1/inventario/detalle/${idDocumento}`
+                esHistorico
+                    ? `/api/v1/historico/normas/${encodeURIComponent(idDocumento)}/adjuntas`
+                    : `/api/v1/inventario/detalle/${idDocumento}`
             );
 
             const statusDetalle = Number(response?.data?.errorMessageDTO?.statusCode ||
