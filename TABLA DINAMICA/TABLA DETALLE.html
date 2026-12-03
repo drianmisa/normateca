@@ -105,6 +105,10 @@
 
 
 <style>
+  .tabla-detalle-oculta-por-busqueda {
+    display: none !important;
+  }
+
   /************************************** ESTILOS TABLA ************************************/
   #tabla-dinamica,
   #tabla-formatos-adjuntos-norma,
@@ -434,6 +438,7 @@ ${config.columnas
 
     let columnaOrden = null;
     let direccionOrden = "asc";
+    let textoBusquedaExterno = null;
 
     // Guardar el orden de las filas en la primera carga.
     const ordenInicialFilas = Array.from(
@@ -490,11 +495,13 @@ ${config.columnas
     }
 
     function obtenerTextoBusqueda() {
+      if (textoBusquedaExterno !== null) return textoBusquedaExterno;
+
       const inputs = document.querySelectorAll(config.inputsBusqueda);
 
       return Array.from(inputs)
         .map((i) => normalizarTextoBusqueda(i.value))
-        .join(" ");
+        .join(" ").trim();
     }
 
     function buscarFilas(texto) {
@@ -509,12 +516,36 @@ ${config.columnas
       });
     }
 
+    function actualizarVisibilidadBusqueda(ocultar) {
+      const clase = "tabla-detalle-oculta-por-busqueda";
+      contenedor.classList.remove(clase);
+      contenedor.querySelectorAll(`.${clase}`).forEach((elemento) => {
+        elemento.classList.remove(clase);
+      });
+
+      if (!ocultar) return;
+
+      // Conservar la cabecera, Regresar y los buscadores para poder limpiar el filtro.
+      const conservar = `#detalle-documento-header, #detalle-inventario-regresar, ${config.inputsBusqueda}`;
+      function ocultarSeccion(elemento) {
+        if (elemento.matches(conservar)) return;
+        if (elemento.querySelector(conservar)) {
+          Array.from(elemento.children).forEach(ocultarSeccion);
+        } else {
+          elemento.classList.add(clase);
+        }
+      }
+
+      ocultarSeccion(contenedor);
+    }
+
     function renderizar() {
       const filas = Array.from(contenedor.querySelectorAll(config.filas));
 
       const texto = obtenerTextoBusqueda();
 
       const filtradas = buscarFilas(texto);
+      actualizarVisibilidadBusqueda(texto.trim() !== "" && filtradas.length === 0);
 
       if (columnaOrden !== null) {
         filtradas.sort((a, b) => compararFilas(a, b, columnaOrden));
@@ -562,7 +593,7 @@ ${config.columnas
           paginador.innerHTML = "";
         }
 
-        return;
+        return 0;
       }
 
       tbody.querySelector(".sin-resultados")?.remove();
@@ -580,7 +611,7 @@ ${config.columnas
       const paginador = contenedor.querySelector(config.paginador);
 
       if (!paginador) {
-        return;
+        return filtradas.length;
       }
 
       paginador.innerHTML = "";
@@ -686,33 +717,50 @@ ${config.columnas
 
         crearBoton("&raquo;", totalPaginas);
       }
+      return filtradas.length;
     }
 
     /* BUSQUEDA */
-    document.querySelectorAll(config.inputsBusqueda).forEach((input) => {
-      input.oninput = () => {
-        input.value = normalizarTextoBusqueda(input.value);
+    function actualizarBusqueda() {
+      paginaActual = 1;
 
-        paginaActual = 1;
+      // Si todos los campos de búsqueda están vacíos,
+      // restaurar el orden de la primera carga.
+      if (normalizarTextoBusqueda(obtenerTextoBusqueda()) === "") {
+        columnaOrden = null;
+        direccionOrden = "asc";
 
-        // Si todos los campos de búsqueda están vacíos,
-        // restaurar el orden de la primera carga.
-        if (normalizarTextoBusqueda(obtenerTextoBusqueda()) === "") {
-          columnaOrden = null;
-          direccionOrden = "asc";
+        const tbody = contenedor.querySelector("tbody");
 
-          const tbody = contenedor.querySelector("tbody");
+        ordenInicialFilas.forEach((fila) => {
+          if (contenedor.contains(fila)) {
+            tbody.appendChild(fila);
+          }
+        });
+      }
 
-          ordenInicialFilas.forEach((fila) => {
-            if (contenedor.contains(fila)) {
-              tbody.appendChild(fila);
-            }
-          });
-        }
+      return renderizar();
+    }
 
-        renderizar();
-      };
-    });
+    if (contenedor.eventoBusquedaTablaDetalle) {
+      document.removeEventListener("input", contenedor.eventoBusquedaTablaDetalle);
+    }
+
+    const eventoBusqueda = function (event) {
+      if (!document.contains(contenedor)) {
+        document.removeEventListener("input", eventoBusqueda);
+        return;
+      }
+      const input = event.target;
+      if (!input.matches?.(config.inputsBusqueda)) return;
+
+      input.value = normalizarTextoBusqueda(input.value).slice(0, 40);
+      textoBusquedaExterno = null;
+      actualizarBusqueda();
+    };
+
+    contenedor.eventoBusquedaTablaDetalle = eventoBusqueda;
+    document.addEventListener("input", eventoBusqueda);
 
     /* SELECT */
     contenedor.querySelector(config.selectRows).onchange = () => {
@@ -745,6 +793,10 @@ ${config.columnas
 
     return {
       renderizar,
+      aplicarFiltroExterno(texto) {
+        textoBusquedaExterno = normalizarTextoBusqueda(texto).trim();
+        return actualizarBusqueda();
+      },
     };
   }
 
