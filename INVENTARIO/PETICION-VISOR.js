@@ -613,7 +613,7 @@ async function abrirVistaPreviaInventario(boton) {
             iconoHome: "bi bi-house-fill",
             textoHome: "Pantalla principal",
 
-            rutaHome: "/web/normateca/inventario",
+            rutaHome: "/web/normateca/inicio",
 
             mostrarTitulo: true,
 
@@ -644,7 +644,7 @@ async function abrirVistaPreviaInventario(boton) {
             onHome: function (data) {
                 console.log("[VISOR INVENTARIO] Click Home:", data);
 
-                window.location.href = "/web/normateca/inventario";
+                window.location.href = "/web/normateca/inicio";
             },
 
             onBoton: function (data) {
