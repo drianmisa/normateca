@@ -30,6 +30,21 @@
         }
 
         enProceso = true;
+        let confirmacionPendiente = true;
+        function cancelarConfirmacion() {
+            if (!confirmacionPendiente) return;
+            confirmacionPendiente = false;
+            enProceso = false;
+            document.removeEventListener("click", detectarCancelacion, true);
+        }
+        function detectarCancelacion(event) {
+            const boton = event.target.closest("button");
+            if (String(boton?.textContent || "").trim().toLowerCase() === "cancelar") {
+                cancelarConfirmacion();
+            }
+        }
+        document.addEventListener("click", detectarCancelacion, true);
+
         window.abrirModal({
             paso: 1,
             titulo: "Eliminar formato",
@@ -37,11 +52,16 @@
             contenido1: "Esta acción no se puede deshacer.",
             btnAceptar: "Aceptar",
             btnCerrar: "Cancelar",
+            onCancelar: cancelarConfirmacion,
+            onCerrar: cancelarConfirmacion,
             onAceptar: async function (ok) {
+                if (!confirmacionPendiente) return;
                 if (!ok) {
-                    enProceso = false;
+                    cancelarConfirmacion();
                     return;
                 }
+                confirmacionPendiente = false;
+                document.removeEventListener("click", detectarCancelacion, true);
 
                 window.mostrarLoaderPeticion();
                 let resultadoModal;
