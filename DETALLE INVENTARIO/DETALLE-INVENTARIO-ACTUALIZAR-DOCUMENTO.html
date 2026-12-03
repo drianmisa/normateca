@@ -556,12 +556,18 @@
             }
         }
 
+        function obtenerExtensionesFormatoDetalle() {
+            return agregarFormatoNormaDetalle
+                ? ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx"]
+                : ["pdf", "docx", "xls", "xlsx", "pptx"];
+        }
+
         function validarArchivoActualizarDocumentoDetalle(archivo) {
             if (!archivo) {
                 throw new Error("Selecciona un archivo.");
             }
 
-            const extensionesPermitidas = ["pdf", "docx", "xls", "xlsx", "pptx"];
+            const extensionesPermitidas = obtenerExtensionesFormatoDetalle();
 
             const extension = String(archivo.name || "")
                 .split(".")
@@ -570,7 +576,7 @@
 
             if (!extension || !extensionesPermitidas.includes(extension)) {
                 throw new Error(
-                    "El archivo debe estar en formato .pdf, .docx, .xls, .xlsx o .pptx."
+                    `El archivo debe estar en formato ${extensionesPermitidas.map((extensionPermitida) => `.${extensionPermitida}`).join(", ")}.`
                 );
             }
 
@@ -653,11 +659,15 @@
             inicializarModalActualizarDocumentoDetalle();
             agregarFormatoNormaDetalle = agregarFormatoNorma === true;
             tituloNormaFormatoDetalle = tituloNorma;
+            const extensionesPermitidas = obtenerExtensionesFormatoDetalle();
+            const formatosPermitidos = extensionesPermitidas.map((extension) => `.${extension}`);
+            const inputArchivo = modal.querySelector("#archivo-actualizar-documento-detalle");
+            if (inputArchivo) inputArchivo.accept = formatosPermitidos.join(",");
             const tituloModal = modal.querySelector(".modal-title span");
             if (tituloModal) tituloModal.textContent = agregarFormatoNormaDetalle ? "Agregar formato adjunto" : "Actualizar documento";
             const leyenda = modal.querySelector(".crear-documento-inventario-leyenda");
             if (leyenda) leyenda.textContent = agregarFormatoNormaDetalle
-                ? "Selecciona o arrastra el archivo que deseas agregar como formato adjunto de la norma."
+                ? `Selecciona o arrastra el archivo que deseas agregar como formato adjunto de la norma en formato ${formatosPermitidos.join(", ")}.`
                 : "Para actualizar el documento selecciona o arrastra un archivo en formato .pdf, .pptx, .docx, .xls o .xlsx.";
 
             contenidoIdActualizarDocumentoDetalle = Number(contenidoId) || null;
