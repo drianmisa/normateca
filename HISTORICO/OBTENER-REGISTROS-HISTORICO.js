@@ -868,13 +868,13 @@
             )}
           </td>
   
-          <td style="${estiloFila}">
+          ${esAdmin ? `<td style="${estiloFila}">
             ${escaparHtml(
                 formatearFechaHistorico(
                     item.fhasta
                 )
             )}
-          </td>
+          </td>` : ""}
   
           <td class="text-center" style="${estiloFila}">
             ${documentosUso(item)}
@@ -901,10 +901,10 @@
                 titulo: "Fecha de vigencia",
                 ordenar: true,
             },
-            {
+            ...(esAdmin ? [{
                 titulo: "Fecha hasta",
                 ordenar: true,
-            },
+            }] : []),
             {
                 titulo: "Documentos",
                 ordenar: false,

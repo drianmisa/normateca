@@ -172,31 +172,38 @@
 
     /*
       |--------------------------------------------------------------------------
-      | OBTENER COLOR DE CLASIFICACIÓN
+      | RELACIONAR NORMAS POR CÓDIGO
       |--------------------------------------------------------------------------
       */
 
-    function obtenerEstiloClasificacion(clasificacion) {
-        const tipo = String(clasificacion || "").toUpperCase();
+    function normalizarCodigoPermiso(codigo) {
+        return String(codigo || "").trim().toUpperCase();
+    }
 
-        if (tipo === "CONFIDENCIAL") {
-            return `
-          background: #f8d7da;
-          color: #a61b35;
-        `;
-        }
+    function obtenerCodigoPadrePermiso(codigo) {
+        return normalizarCodigoPermiso(codigo).match(/^(N-\d+)-\d+$/)?.[1] || "";
+    }
 
-        if (tipo === "RESTRINGIDA") {
-            return `
-          background: #ffe8a1;
-          color: #8a6d1d;
-        `;
-        }
+    function agruparNormasPermisos() {
+        const grupos = new Map();
+        normasGestion.forEach(function (norma) {
+            const codigoPadre = obtenerCodigoPadrePermiso(norma.codigo);
+            const codigoGrupo = codigoPadre || normalizarCodigoPermiso(norma.codigo) || String(norma.id);
+            if (!grupos.has(codigoGrupo)) {
+                grupos.set(codigoGrupo, { codigo: codigoGrupo, padres: [], hijas: [] });
+            }
+            grupos.get(codigoGrupo)[codigoPadre ? "hijas" : "padres"].push(norma);
+        });
 
-        return `
-        background: #d1e7dd;
-        color: #146c43;
-      `;
+        const compararCodigo = (a, b) => a.codigo.localeCompare(b.codigo, "es", { numeric: true });
+        const ordenados = Array.from(grupos.values()).sort(compararCodigo);
+        ordenados.forEach((grupo) => grupo.hijas.sort(compararCodigo));
+        return ordenados;
+    }
+
+    function escaparTextoPermiso(valor) {
+        const caracteres = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+        return String(valor ?? "").replace(/[&<>"']/g, (caracter) => caracteres[caracter]);
     }
 
     /*
@@ -237,126 +244,28 @@
 
     /*
       |--------------------------------------------------------------------------
-      | CREAR TARJETA DE NORMA
+      | CREAR FILA DE NORMA
       |--------------------------------------------------------------------------
       */
 
-    function crearTarjetaNorma(norma) {
-        const bordeEstado = norma.permisoActivo
-            ? "border-left: 4px solid #21c521;"
-            : "border-left: 4px solid transparent;";
-
+    function crearFilaNormaPermiso(norma, permiteSeleccion = true) {
+        const codigoPadre = obtenerCodigoPadrePermiso(norma.codigo);
         return `
-        <div
-          class="tarjeta-permiso-norma"
-          data-id="${norma.id}"
-          data-codigo="${norma.codigo}"
-          data-nombre="${norma.nombre}"
-          style="
-            ${bordeEstado}
-            border-top: 1px solid #d8dce3;
-            border-right: 1px solid #d8dce3;
-            border-bottom: 1px solid #d8dce3;
-            padding: 12px 14px;
-            background: #ffffff;
-            box-shadow: 0 1px 4px rgba(0,0,0,.08);
-          "
-        >
-          <div
-            style="
-              display: flex;
-              justify-content: space-between;
-              gap: 20px;
-              align-items: center;
-            "
-          >
-            <div style="flex: 1; min-width: 0;">
-              <div
-                style="
-                  display: flex;
-                  align-items: center;
-                  gap: 10px;
-                  margin-bottom: 5px;
-                  flex-wrap: wrap;
-                "
-              >
-                <span style="font-size: 13px;">
-                  ${norma.codigo}
-                </span>
-  
-                <span
-                  style="
-                    ${obtenerEstiloClasificacion(norma.clasificacion)}
-                    display: inline-block;
-                    padding: 2px 12px;
-                    border-radius: 3px;
-                    font-size: 11px;
-                    font-weight: 700;
-                  "
-                >
-                  ${norma.clasificacion}
-                </span>
-              </div>
-  
-              <div
-                style="
-                  font-weight: 600;
-                  font-size: 14px;
-                  margin-bottom: 5px;
-                "
-              >
-                ${norma.nombre}
-              </div>
-  
-              ${norma.permisoActivo
-                ? `
-                    <div
-                      style="
-                        color: #19a824;
-                        font-size: 13px;
-                        font-weight: 600;
-                      "
-                    >
-                      Permiso activo
-                    </div>
-                  `
-                : ""
-            }
-            </div>
-  
-            <div
-              style="
-                display: flex;
-                align-items: center;
-                gap: 22px;
-                white-space: nowrap;
-              "
-            >
-              <label
-                style="
-                  display: flex;
-                  align-items: center;
-                  gap: 6px;
-                  margin: 0;
-                  cursor: pointer;
-                  font-size: 13px;
-                  font-weight: 600;
-                "
-              >
-                <input
-                  type="checkbox"
-                  class="check-permiso-ver"
-                  data-id="${norma.id}"
-                  ${norma.verPdf ? "checked" : ""}
-                >
-  
-                Ver PDF
-              </label>
-  
-            </div>
-          </div>
-        </div>
-      `;
+          <tr class="${codigoPadre ? "norma-permiso-hija" : "norma-permiso-padre"}">
+            <td class="permiso-ver-pdf">
+              ${permiteSeleccion ? `<input type="checkbox" class="check-permiso-ver"
+                data-id="${escaparTextoPermiso(norma.id)}"
+                aria-label="Ver PDF de ${escaparTextoPermiso(norma.codigo)}: ${escaparTextoPermiso(norma.nombre)}"
+                ${norma.verPdf ? "checked" : ""}>` : ""}
+            </td>
+            <td class="permiso-codigo">
+              ${codigoPadre ? '<span aria-hidden="true">↳</span> ' : ""}${escaparTextoPermiso(norma.codigo)}
+            </td>
+            <td>${escaparTextoPermiso(norma.nombre)}</td>
+            <td>${codigoPadre ? `Norma extendida de ${escaparTextoPermiso(codigoPadre)}` : "Norma principal"}</td>
+            <td>${escaparTextoPermiso(norma.clasificacion)}</td>
+            <td class="permiso-estado">${norma.permisoActivo ? "Asignado" : ""}</td>
+          </tr>`;
     }
 
     /*
@@ -365,6 +274,20 @@
       |--------------------------------------------------------------------------
       */
 
+    function obtenerFiltroBusquedaPermisos() {
+        const buscador = document.querySelector("#txtBuscar") ||
+            document.querySelector(".buscador-normateca");
+        return buscador?.value || "";
+    }
+
+    function normalizarBusquedaPermisos(valor) {
+        return String(valor || "")
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .trim();
+    }
+
     function renderizarNormas(filtro = "") {
         const contenedor = document.querySelector("#lista-normas-permisos");
 
@@ -372,40 +295,46 @@
             return;
         }
 
-        const busqueda = String(filtro || "")
-            .trim()
-            .toLowerCase();
+        const busqueda = normalizarBusquedaPermisos(filtro);
 
-        const normasFiltradas = normasGestion.filter((norma) => {
+        const coincide = (norma) => {
             if (!busqueda) {
                 return true;
             }
 
             return (
-                norma.codigo.toLowerCase().includes(busqueda) ||
-                norma.nombre.toLowerCase().includes(busqueda) ||
-                norma.clasificacion.toLowerCase().includes(busqueda)
+                normalizarBusquedaPermisos(norma.codigo).includes(busqueda) ||
+                normalizarBusquedaPermisos(norma.nombre).includes(busqueda) ||
+                normalizarBusquedaPermisos(norma.clasificacion).includes(busqueda)
             );
+        };
+
+        const filas = [];
+        agruparNormasPermisos().forEach(function (grupo) {
+            const coincidePadre = grupo.padres.some(coincide);
+            const hijas = coincidePadre ? grupo.hijas : grupo.hijas.filter(coincide);
+            if (!coincidePadre && !hijas.length) return;
+            // Una hija encontrada conserva a su padre como contexto de la relación.
+            if (!grupo.padres.length) {
+                // El padre ausente es solo visual; no se agrega al estado ni al guardado.
+                filas.push(crearFilaNormaPermiso({ codigo: grupo.codigo, nombre: "", clasificacion: "" }, false));
+            }
+            grupo.padres.forEach((norma) => filas.push(crearFilaNormaPermiso(norma)));
+            hijas.forEach((norma) => filas.push(crearFilaNormaPermiso(norma)));
         });
 
-        if (!normasFiltradas.length) {
-            contenedor.innerHTML = `
-          <div
-            style="
-              padding: 25px;
-              text-align: center;
-              border: 1px solid #ddd;
-              color: #666;
-            "
-          >
-            No se encontraron normas.
-          </div>
-        `;
-
-            return;
-        }
-
-        contenedor.innerHTML = normasFiltradas.map(crearTarjetaNorma).join("");
+        contenedor.innerHTML = `
+          <table class="tabla-permisos-normas">
+            <thead><tr>
+              <th scope="col" class="permiso-ver-pdf">Ver PDF</th>
+              <th scope="col">Código</th>
+              <th scope="col">Norma</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Clasificación</th>
+              <th scope="col">Estado</th>
+            </tr></thead>
+            <tbody>${filas.join("") || '<tr><td colspan="6" class="text-center">No se encontraron normas.</td></tr>'}</tbody>
+          </table>`;
     }
 
     /*
@@ -425,6 +354,53 @@
         const datosUsuario = obtenerParametrosUsuario();
 
         contenedor.innerHTML = `
+        <style>
+          .gestion-permisos #lista-normas-permisos {
+            max-height: 430px;
+            overflow: auto;
+            border: 1px solid #d9dce4;
+          }
+          .gestion-permisos .tabla-permisos-normas {
+            width: 100%;
+            min-width: 900px;
+            border-collapse: collapse;
+            font-size: 13px;
+          }
+          .gestion-permisos .tabla-permisos-normas th,
+          .gestion-permisos .tabla-permisos-normas td {
+            padding: 12px 14px;
+            text-align: left;
+            vertical-align: middle;
+            white-space: normal;
+            border-bottom: 1px solid #e1e3e6;
+          }
+          .gestion-permisos .tabla-permisos-normas th {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            background: #fff;
+          }
+          .gestion-permisos .tabla-permisos-normas tbody tr:nth-child(odd) {
+            background: #f7f7f7;
+          }
+          .gestion-permisos .tabla-permisos-normas .permiso-ver-pdf {
+            width: 70px;
+            text-align: center;
+          }
+          .gestion-permisos .tabla-permisos-normas .permiso-codigo {
+            min-width: 130px;
+            white-space: nowrap;
+          }
+          .gestion-permisos .norma-permiso-padre .permiso-codigo {
+            font-weight: 600;
+          }
+          .gestion-permisos .norma-permiso-hija .permiso-codigo {
+            padding-left: 34px;
+          }
+          .gestion-permisos .permiso-estado {
+            color: #68737d;
+          }
+        </style>
         <div
           class="gestion-permisos"
           style="
@@ -433,6 +409,17 @@
           "
         >
           <!-- ENCABEZADO -->
+
+          <div class="d-flex justify-content-start mb-3">
+            <button
+              type="button"
+              id="btn-regresar-permisos"
+              class="btn btn-primary"
+            >
+              <i class="bi bi-arrow-left"></i>
+              Regresar
+            </button>
+          </div>
   
           <div
             style="
@@ -445,14 +432,6 @@
             <h1 class="tabla-h1">
               Gestión de Permisos por Norma / Clasificación
             </h1>
-  
-            <a
-              href="/web/normateca/administracion"
-              class="btn btn-primary"
-            >
-              <i class="bi bi-arrow-left"></i>
-              Regresar
-            </a>
           </div>
   
           <hr class="red">
@@ -517,7 +496,7 @@
           >
             <!-- LISTADO -->
   
-            <div>
+            <div style="min-width: 0;">
               <div
                 style="
                   font-weight: 600;
@@ -526,32 +505,10 @@
               >
                 Panel de Asignación - Normas Sensibles
               </div>
-  
-              <div
-                style="
-                  position: relative;
-                  margin-bottom: 10px;
-                "
-              >
-                <i
-                  class="bi bi-search"
-                  style="
-                    position: absolute;
-                    left: 12px;
-                    top: 50%;
-                    transform: translateY(-50%);
-                    color: #888;
-                  "
-                ></i>
-  
-                <input
-                  type="text"
-                  id="buscador-normas-permisos"
-                  class="form-control"
-                  placeholder="Buscar por código o nombre de norma"
-                  style="padding-left: 35px;"
-                >
-              </div>
+              <p style="font-size: 13px; color: #666; margin-bottom: 12px;">
+                Normas confidenciales y restringidas, principales y extendidas (hijas).
+                El permiso asignable es Ver PDF. Los formatos adjuntos no se gestionan aquí.
+              </p>
   
               <div id="lista-normas-permisos"></div>
             </div>
@@ -613,7 +570,7 @@
         </div>
       `;
 
-        renderizarNormas();
+        renderizarNormas(obtenerFiltroBusquedaPermisos());
         actualizarResumenPermisos();
     }
 
@@ -635,6 +592,24 @@
         norma[campo] = valor;
 
         actualizarResumenPermisos();
+    }
+
+    function cancelarGestionPermisos() {
+        if (obtenerCantidadCambios() === 0) {
+            window.location.href = "/web/normateca/administracion";
+            return;
+        }
+
+        abrirModal({
+            paso: 1,
+            titulo: "Salir sin guardar",
+            contenido: "Tiene cambios sin guardar. ¿Desea salir sin guardar los permisos asignados?",
+            btnAceptar: "Aceptar",
+            btnCerrar: "Cancelar",
+            onAceptar: function (ok) {
+                if (ok) window.location.href = "/web/normateca/administracion";
+            },
+        });
     }
 
     /*
@@ -672,13 +647,22 @@
           |--------------------------------------------------------------------------
           */
 
-        contenedor.oninput = function (event) {
-            if (event.target.id !== "buscador-normas-permisos") {
+        if (window.gestionPermisosEventoBusqueda) {
+            document.removeEventListener("input", window.gestionPermisosEventoBusqueda);
+        }
+
+        window.gestionPermisosEventoBusqueda = function (event) {
+            if (!document.contains(contenedor) || !contenedor.querySelector(".gestion-permisos")) {
+                return;
+            }
+            if (!event.target.matches?.("#txtBuscar, .buscador-normateca")) {
                 return;
             }
 
+            event.target.value = event.target.value.slice(0, 40);
             renderizarNormas(event.target.value);
         };
+        document.addEventListener("input", window.gestionPermisosEventoBusqueda);
 
         /*
           |--------------------------------------------------------------------------
@@ -689,12 +673,14 @@
         contenedor.onclick = function (event) {
             /*
               |--------------------------------------------------------------------------
-              | CANCELAR
+              | CANCELAR O REGRESAR
               |--------------------------------------------------------------------------
               */
 
-            if (event.target.closest("#btn-cancelar-permisos")) {
-                window.location.href = "/web/normateca/administracion";
+            if (event.target.closest("#btn-cancelar-permisos, #btn-regresar-permisos")) {
+                event.preventDefault();
+                event.stopPropagation();
+                cancelarGestionPermisos();
 
                 return;
             }
@@ -766,9 +752,7 @@
             norma.permisoActivo = norma.verPdf || norma.descargar;
         });
 
-        const buscador = document.querySelector("#buscador-normas-permisos");
-
-        renderizarNormas(buscador?.value || "");
+        renderizarNormas(obtenerFiltroBusquedaPermisos());
         actualizarResumenPermisos();
     }
 
