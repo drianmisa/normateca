@@ -135,12 +135,10 @@
                 console.warn(esHistorico
                     ? "No se encontró el parámetro 'contenidoId' en la URL."
                     : "No se encontró el parámetro 'id' en la URL.");
-                window.ocultarLoaderPeticion();
                 return;
             }
 
             if (typeof window.tokenizerTransactionId !== "function") {
-                window.ocultarLoaderPeticion();
                 return;
             }
 
@@ -174,7 +172,6 @@
 
             if (!detalle) {
                 if (!contenidoNoEncontrado) console.warn("No se recibió información del detalle.");
-                window.ocultarLoaderPeticion();
                 return response?.data;
             }
 
@@ -186,6 +183,32 @@
 
             const tipo = contenidoNoEncontrado ? "NORMA" : String(detalle.tipo || "").trim().toUpperCase();
             const esVerdadero = (valor) => [true, "true", 1, "1"].includes(valor);
+            let enciclopedia = null;
+            if (tipo === "NORMA" && !esHistorico && !contenidoNoEncontrado) {
+                try {
+                    const respuestaEnciclopedia = await window.apiFetch(
+                        "normativas",
+                        `/api/v1/inventario/normas/${encodeURIComponent(detalle.id ?? idDocumento)}/enciclopedia`
+                    );
+                    const resultado = respuestaEnciclopedia?.data;
+                    const status = Number(resultado?.errorMessageDTO?.statusCode || resultado?.statusCode || respuestaEnciclopedia?.status || 500);
+                    if (!respuestaEnciclopedia || respuestaEnciclopedia.ok === false || status >= 400 ||
+                        !resultado?.dataResponse || typeof resultado.dataResponse !== "object" || Array.isArray(resultado.dataResponse)) {
+                        throw new Error(resultado?.errorMessageDTO?.message || resultado?.message || "No fue posible consultar las leyendas de clasificación.");
+                    }
+                    enciclopedia = resultado.dataResponse;
+                } catch (error) {
+                    console.error("[Detalle inventario] Consulta de Enciclopedia:", error);
+                }
+            }
+            const mostrarLeyendas = enciclopedia?.tipoEnciclopedia === true;
+            const tipoEnciclopediaActual = typeof enciclopedia?.tipoEnciclopedia === "boolean"
+                ? enciclopedia.tipoEnciclopedia
+                : esVerdadero(detalle.tipoEnciclopedia);
+            if (tipo === "NORMA" && /^N-\d+$/i.test(String(detalle.codigo || "").trim()) &&
+                esAdmin && !esHistorico && !contenidoNoEncontrado) {
+                pintarControlTipoEnciclopedia(detalle, tipoEnciclopediaActual, idDocumento);
+            }
             const tieneNormas = esVerdadero(detalle.tieneNormasAdjuntas) ||
                 (Array.isArray(detalle.normasAdjuntas) && detalle.normasAdjuntas.length > 0);
             const tieneFormatos = esVerdadero(detalle.tieneFormatosAdjuntos) ||
@@ -194,35 +217,9 @@
             const puedeEliminarFormatoNorma = esAdmin && !esHistorico;
             let recursosFormatos = [];
             let errorFormatos = "";
-            if (cargarFormatosNorma) {
-                try {
-                const respuestaFormatos = await window.apiFetch(
-                    "normativas",
-                    `/api/v1/inventario/normas/${encodeURIComponent(detalle.id ?? idDocumento)}/formatos`
-                );
-                const resultadoFormatos = respuestaFormatos?.data;
-                const statusFormatos = Number(resultadoFormatos?.errorMessageDTO?.statusCode || resultadoFormatos?.statusCode || respuestaFormatos?.status || 500);
-                const listaFormatos = resultadoFormatos?.dataResponse;
-                if (!respuestaFormatos || respuestaFormatos.ok === false || statusFormatos >= 400 || !Array.isArray(listaFormatos)) {
-                    throw new Error(resultadoFormatos?.errorMessageDTO?.message || resultadoFormatos?.message || "No fue posible consultar los formatos de la norma.");
-                }
-                recursosFormatos = obtenerRecursosPorTipo({
-                    tieneFormatosAdjuntos: true,
-                    formatosAdjuntos: listaFormatos,
-                });
-                } catch (error) {
-                    errorFormatos = error?.message || "No fue posible consultar los formatos de la norma.";
-                    console.error("[Detalle inventario] Error al consultar formatos:", error);
-                    recursosFormatos = obtenerRecursosPorTipo({
-                        tieneFormatosAdjuntos: true,
-                        formatosAdjuntos: detalle.formatosAdjuntos,
-                    });
-                }
-            }
 
             if (typeof window.crearTablaDinamica !== "function") {
                 console.error("crearTablaDinamica no existe");
-                window.ocultarLoaderPeticion();
                 return;
             }
 
@@ -238,6 +235,11 @@
                 vistas.push({ formatos: false, recursos: obtenerRecursosPorTipo(detalle) });
             }
             const contenedorPrincipal = document.querySelector("#tabla-dinamica");
+            prepararContenedoresLeyendas(contenedorPrincipal, mostrarLeyendas);
+            if (mostrarLeyendas) {
+                pintarTablaLeyendas(detalle, enciclopedia, esAdmin, idDocumento);
+            }
+            document.getElementById("aviso-leyendas-clasificacion")?.remove();
             // En histórico con datos conservar solo la cabecera; el 404 muestra tablas vacías.
             Array.from(contenedorPrincipal?.children || []).forEach(function (elemento) {
                 if (elemento.id === "detalle-documento-header" || elemento.id === "detalle-inventario-regresar") return;
@@ -282,9 +284,31 @@
             }
 
             for (const [indiceVista, vista] of vistas.entries()) {
-            const recursos = vista.recursos;
             const esVistaFormatosNorma = tipo === "NORMA" && vista.formatos;
-            const selectorTabla = indiceVista === 0 ? "#tabla-dinamica" : "#tabla-formatos-adjuntos-norma";
+            // Consultar formatos después de resolver Enciclopedia y pintar Normas adjuntas.
+            if (esVistaFormatosNorma && cargarFormatosNorma) {
+                try {
+                    const respuestaFormatos = await window.apiFetch(
+                        "normativas",
+                        `/api/v1/inventario/normas/${encodeURIComponent(detalle.id ?? idDocumento)}/formatos`
+                    );
+                    const resultadoFormatos = respuestaFormatos?.data;
+                    const statusFormatos = Number(resultadoFormatos?.errorMessageDTO?.statusCode || resultadoFormatos?.statusCode || respuestaFormatos?.status || 500);
+                    const listaFormatos = resultadoFormatos?.dataResponse;
+                    if (!respuestaFormatos || respuestaFormatos.ok === false || statusFormatos >= 400 || !Array.isArray(listaFormatos)) {
+                        throw new Error(resultadoFormatos?.errorMessageDTO?.message || resultadoFormatos?.message || "No fue posible consultar los formatos de la norma.");
+                    }
+                    recursosFormatos = obtenerRecursosPorTipo({ tieneFormatosAdjuntos: true, formatosAdjuntos: listaFormatos });
+                } catch (error) {
+                    errorFormatos = error?.message || "No fue posible consultar los formatos de la norma.";
+                    console.error("[Detalle inventario] Error al consultar formatos:", error);
+                    recursosFormatos = obtenerRecursosPorTipo({ tieneFormatosAdjuntos: true, formatosAdjuntos: detalle.formatosAdjuntos });
+                }
+            }
+            const recursos = esVistaFormatosNorma ? recursosFormatos : vista.recursos;
+            const selectorTabla = indiceVista === 0
+                ? (mostrarLeyendas ? "#tabla-normas-adjuntas-detalle" : "#tabla-dinamica")
+                : "#tabla-formatos-adjuntos-norma";
             /*
              * DOCUMENTOS conserva exactamente su tabla actual.
              * NORMA replica la estructura de la tabla principal de Inventario.
@@ -1000,14 +1024,21 @@
             aplicarEstilosDetalleTabla(selectorTabla);
             const contenedorVista = document.querySelector(selectorTabla);
             contenedorVista?.querySelector(".acciones-agregar-formato-norma")?.remove();
-            if (esVistaFormatosNorma && esAdmin && !esHistorico && !contenidoNoEncontrado && contenedorVista) {
+            contenedorVista?.querySelector(".acciones-cargar-documento-adjunto")?.remove();
+            const esVistaDocumento = tipo === "DOCUMENTO" || tipo === "DOCUMENTOS";
+            if ((esVistaFormatosNorma || esVistaDocumento) && esAdmin && !esHistorico && !contenidoNoEncontrado && contenedorVista) {
                 const acciones = document.createElement("div");
-                acciones.className = "acciones-agregar-formato-norma d-flex justify-content-end mb-3";
-                acciones.innerHTML = `
+                acciones.className = `${esVistaFormatosNorma ? "acciones-agregar-formato-norma" : "acciones-cargar-documento-adjunto"} d-flex justify-content-end mb-3`;
+                acciones.innerHTML = esVistaFormatosNorma ? `
                     <button type="button" class="btn btn-primary btn-agregar-formato-norma"
                         data-contenido-id="${escaparDatoDocumento(detalle.id ?? idDocumento)}"
                         data-titulo-norma="${escaparDatoDocumento(detalle.titulo ?? "")}">
                         Agregar formato adjunto
+                    </button>` : `
+                    <button type="button" class="btn btn-primary btn-cargar-documento-adjunto"
+                        data-contenido-id="${escaparDatoDocumento(detalle.id ?? idDocumento)}"
+                        data-titulo-documento="${escaparDatoDocumento(detalle.titulo ?? "")}">
+                        Cargar documento adjunto
                     </button>`;
                 const separador = contenedorVista.querySelector("hr.red");
                 if (separador) separador.insertAdjacentElement("afterend", acciones);
@@ -1035,12 +1066,138 @@
                 );
             }
 
-            window.ocultarLoaderPeticion();
             return response?.data;
         } catch (e) {
             console.error(e);
+        } finally {
             window.ocultarLoaderPeticion();
         }
+    }
+
+    function prepararContenedoresLeyendas(contenedor, mostrar) {
+        if (!contenedor) return;
+        let normas = contenedor.querySelector("#tabla-normas-adjuntas-detalle");
+        const leyendas = contenedor.querySelector("#tabla-leyendas-clasificacion");
+        function retirarBusqueda(tabla) {
+            if (tabla?.eventoBusquedaTablaDetalle) {
+                document.removeEventListener("input", tabla.eventoBusquedaTablaDetalle);
+                delete tabla.eventoBusquedaTablaDetalle;
+            }
+        }
+        // Conservar el control de búsqueda en el contenedor de cada tabla, no en el padre común.
+        if (mostrar && !normas) {
+            retirarBusqueda(contenedor);
+            contenedor.classList.remove("tabla-detalle-oculta-por-busqueda");
+            contenedor.querySelectorAll(".tabla-detalle-oculta-por-busqueda").forEach((elemento) => {
+                elemento.classList.remove("tabla-detalle-oculta-por-busqueda");
+            });
+            normas = document.createElement("div");
+            normas.id = "tabla-normas-adjuntas-detalle";
+            Array.from(contenedor.children).forEach((elemento) => {
+                if (!["detalle-documento-header", "detalle-inventario-regresar", "aviso-leyendas-clasificacion"].includes(elemento.id)) {
+                    normas.appendChild(elemento);
+                }
+            });
+            contenedor.appendChild(normas);
+        }
+        if (!mostrar) {
+            retirarBusqueda(leyendas);
+            leyendas?.remove();
+            if (normas) {
+                retirarBusqueda(normas);
+                Array.from(normas.children).forEach((elemento) => contenedor.insertBefore(elemento, normas));
+                normas.remove();
+            }
+        }
+    }
+
+    function pintarTablaLeyendas(detalle, enciclopedia, esAdmin, idDocumento) {
+        const principal = document.getElementById("tabla-dinamica");
+        const normas = document.getElementById("tabla-normas-adjuntas-detalle");
+        if (!principal || !normas) return;
+        let contenedor = document.getElementById("tabla-leyendas-clasificacion");
+        if (!contenedor) {
+            contenedor = document.createElement("div");
+            contenedor.id = "tabla-leyendas-clasificacion";
+            contenedor.className = "pt-5 pb-5";
+            contenedor.innerHTML = `
+                <h1 class="tabla-h1"></h1><hr class="red">
+                <div class="d-flex justify-content-end mb-5"><div class="form-inline">
+                    <label for="selectRows-leyendas-clasificacion" class="mr-2 font-weight-bold">Mostrar:</label>
+                    <select id="selectRows-leyendas-clasificacion" class="form-control form-control-sm">
+                        <option value="5">5</option><option value="10">10</option><option value="50">50</option>
+                    </select>
+                </div></div>
+                <div class="pestana activa mb-5"><table><thead></thead><tbody></tbody></table></div>
+                <div id="paginador-leyendas-clasificacion"></div>`;
+            principal.insertBefore(contenedor, normas);
+        }
+        const contenidoId = detalle.id ?? idDocumento;
+        const leyendas = Array.isArray(enciclopedia.leyendas) ? enciclopedia.leyendas : [];
+        const filas = leyendas.map(function (leyenda) {
+            const titulo = `Leyenda de clasificación ${leyenda.consecutivo ?? ""}`.trim();
+            const datos = `data-contenido-id="${escaparDatoDocumento(contenidoId)}"
+                data-version-id="${escaparDatoDocumento(detalle.versionId ?? leyenda.versionContenidoId ?? "")}"
+                data-leyenda-id="${escaparDatoDocumento(leyenda.id)}"
+                data-documento-id="${escaparDatoDocumento(leyenda.idDocumento ?? "")}"
+                data-consecutivo="${escaparDatoDocumento(leyenda.consecutivo ?? "")}"
+                data-titulo="${escaparDatoDocumento(titulo)}"
+                data-titulo-norma="${escaparDatoDocumento(detalle.titulo ?? "")}"
+                data-codigo="${escaparDatoDocumento(detalle.codigo ?? "")}"
+                data-clasificacion="${escaparDatoDocumento(detalle.clasificacion ?? "")}"
+                data-fecha-clasificacion="${escaparDatoDocumento(leyenda.fechaClasificacion ?? "")}"`;
+            return `<td class="text-center">${escaparDatoDocumento(leyenda.consecutivo ?? "")}</td>
+                <td>${formatearFechaDetalle(leyenda.fechaClasificacion)}</td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-link p-0 btn-ver-leyenda-clasificacion" ${datos} title="Ver leyenda" aria-label="Ver leyenda"><i class="bi bi-eye"></i></button>
+                    ${esAdmin ? `<button type="button" class="btn btn-link p-0 btn-editar-leyenda-clasificacion ml-2" ${datos} title="Actualizar leyenda" aria-label="Actualizar leyenda"><i class="bi bi-pencil-square"></i></button>` : ""}
+                    <button type="button" class="btn btn-link p-0 btn-descargar-leyenda-clasificacion ml-2" ${datos} title="Descargar leyenda" aria-label="Descargar leyenda"><i class="bi bi-file-earmark-arrow-down"></i></button>
+                </td>`;
+        });
+        window.crearTablaDinamica({
+            contenedor: "#tabla-leyendas-clasificacion",
+            titulo: "LEYENDAS DE CLASIFICACIÓN",
+            mostrarFiltroAnio: false,
+            selectRows: "#selectRows-leyendas-clasificacion",
+            paginador: "#paginador-leyendas-clasificacion",
+            columnas: [{ titulo: "#", ordenar: true, centerText: true }, { titulo: "Fecha de clasificación", ordenar: true }, { titulo: "Acciones", ordenar: false, centerText: true }],
+            filas,
+        });
+        aplicarEstilosDetalleTabla("#tabla-leyendas-clasificacion");
+        contenedor.querySelector(".acciones-agregar-leyenda")?.remove();
+        if (esAdmin) {
+            const acciones = document.createElement("div");
+            acciones.className = "acciones-agregar-leyenda d-flex justify-content-end mb-3";
+            acciones.innerHTML = `<button type="button" class="btn btn-primary btn-agregar-leyenda-clasificacion"
+                data-contenido-id="${escaparDatoDocumento(contenidoId)}"
+                data-version-id="${escaparDatoDocumento(detalle.versionId ?? "")}"
+                data-titulo-norma="${escaparDatoDocumento(detalle.titulo ?? "")}">Agregar leyenda</button>`;
+            contenedor.querySelector("hr.red")?.insertAdjacentElement("afterend", acciones);
+        }
+    }
+
+    function pintarControlTipoEnciclopedia(detalle, tipoEnciclopedia, idDocumento) {
+        const tarjeta = document.querySelector("#detalle-documento-header .detalle-card-doc");
+        if (!tarjeta) return;
+        tarjeta.querySelector(".control-tipo-enciclopedia")?.remove();
+        // Reservar un pie dentro de la tarjeta sin desplazar el icono del documento.
+        tarjeta.style.paddingBottom = "50px";
+        tarjeta.style.height = "auto";
+        tarjeta.style.minHeight = "160px";
+        const control = document.createElement("label");
+        control.className = "control-tipo-enciclopedia d-inline-flex align-items-center mb-0";
+        control.style.cssText = "position:absolute;right:16px;bottom:14px;gap:8px;font-size:14px;font-weight:400;white-space:nowrap;cursor:pointer;";
+        control.innerHTML = `<input type="checkbox" class="check-tipo-enciclopedia" id="tipo-enciclopedia-detalle"
+                data-contenido-id="${escaparDatoDocumento(detalle.id ?? idDocumento)}"
+                data-version-id="${escaparDatoDocumento(detalle.versionId ?? "")}"
+                data-codigo="${escaparDatoDocumento(detalle.codigo ?? "")}"
+                data-titulo-norma="${escaparDatoDocumento(detalle.titulo ?? "")}"
+                data-tipo-registro="NORMA"
+                data-tipo-enciclopedia="${tipoEnciclopedia === true}"
+                style="width:16px;height:16px;margin:0;accent-color:#8a3d62;">
+            <span>Tipo enciclopedia</span>`;
+        control.querySelector("input").checked = tipoEnciclopedia === true;
+        tarjeta.appendChild(control);
     }
 
     function pintarEncabezadoDetalle(detalle, esAdmin, esHistorico) {

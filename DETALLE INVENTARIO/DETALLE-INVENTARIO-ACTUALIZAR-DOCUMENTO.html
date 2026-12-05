@@ -458,7 +458,9 @@
         let contenidoIdActualizarDocumentoDetalle = null;
         let documentoIdActualizarDocumentoDetalle = null;
         let agregarFormatoNormaDetalle = false;
+        let agregarFormatoDocumentoDetalle = false;
         let tituloNormaFormatoDetalle = "";
+        let tituloDocumentoFormatoDetalle = "";
 
         const configuracionActualizarDocumentoDetalle = {
             endpoint: "/api/v1/inventario/documentos/:contenidoId/formatos/:documentoId",
@@ -470,6 +472,17 @@
         };
 
         function obtenerConfiguracionFormatoDetalle() {
+            if (agregarFormatoDocumentoDetalle) {
+                return {
+                    ...configuracionActualizarDocumentoDetalle,
+                    metodo: "POST",
+                    endpoint: "/api/v1/inventario/documentos/:contenidoId/formatos",
+                    functionalId: "Agregar documento adjunto",
+                    accionBitacora: "Agregar documento adjunto",
+                    descripcionBitacora: "Alta de formato adjunto de documento",
+                    mensajeExito: "Documento adjunto agregado correctamente.",
+                };
+            }
             if (!agregarFormatoNormaDetalle) return { ...configuracionActualizarDocumentoDetalle, metodo: "PUT" };
             return {
                 ...configuracionActualizarDocumentoDetalle,
@@ -480,6 +493,10 @@
                 descripcionBitacora: "Alta de formato adjunto de norma",
                 mensajeExito: "Formato adjunto agregado correctamente.",
             };
+        }
+
+        function esAltaFormatoDetalle() {
+            return agregarFormatoNormaDetalle || agregarFormatoDocumentoDetalle;
         }
 
         function obtenerMensajeRespuestaActualizarDocumentoDetalle(
@@ -538,7 +555,7 @@
 
             const idsValidos =
                 Number(contenidoIdActualizarDocumentoDetalle) > 0 &&
-                (agregarFormatoNormaDetalle || Number(documentoIdActualizarDocumentoDetalle) > 0);
+                (esAltaFormatoDetalle() || Number(documentoIdActualizarDocumentoDetalle) > 0);
 
             if (nombreArchivo) {
                 nombreArchivo.textContent = archivo
@@ -598,7 +615,7 @@
                 throw new Error("No se encontró un contenidoId válido.");
             }
 
-            if (!agregarFormatoNormaDetalle && (!Number.isInteger(documentoId) || documentoId <= 0)) {
+            if (!esAltaFormatoDetalle() && (!Number.isInteger(documentoId) || documentoId <= 0)) {
                 throw new Error("No se encontró un documentoId válido.");
             }
 
@@ -646,7 +663,9 @@
             documentoId = null,
             nombre = "",
             agregarFormatoNorma = false,
+            agregarFormatoDocumento = false,
             tituloNorma = "",
+            tituloDocumento = "",
         } = {}) {
             const modal = document.getElementById("actualizar-documento-detalle");
 
@@ -658,17 +677,23 @@
             if (actualizarDocumentoDetalleEnProceso) return;
             inicializarModalActualizarDocumentoDetalle();
             agregarFormatoNormaDetalle = agregarFormatoNorma === true;
+            agregarFormatoDocumentoDetalle = !agregarFormatoNormaDetalle && agregarFormatoDocumento === true;
             tituloNormaFormatoDetalle = tituloNorma;
+            tituloDocumentoFormatoDetalle = tituloDocumento;
             const extensionesPermitidas = obtenerExtensionesFormatoDetalle();
             const formatosPermitidos = extensionesPermitidas.map((extension) => `.${extension}`);
             const inputArchivo = modal.querySelector("#archivo-actualizar-documento-detalle");
             if (inputArchivo) inputArchivo.accept = formatosPermitidos.join(",");
             const tituloModal = modal.querySelector(".modal-title span");
-            if (tituloModal) tituloModal.textContent = agregarFormatoNormaDetalle ? "Agregar formato adjunto" : "Actualizar documento";
+            if (tituloModal) tituloModal.textContent = agregarFormatoNormaDetalle
+                ? "Agregar formato adjunto"
+                : agregarFormatoDocumentoDetalle ? "Cargar documento adjunto" : "Actualizar documento";
             const leyenda = modal.querySelector(".crear-documento-inventario-leyenda");
             if (leyenda) leyenda.textContent = agregarFormatoNormaDetalle
                 ? `Selecciona o arrastra el archivo que deseas agregar como formato adjunto de la norma en formato ${formatosPermitidos.join(", ")}.`
-                : "Para actualizar el documento selecciona o arrastra un archivo en formato .pdf, .pptx, .docx, .xls o .xlsx.";
+                : agregarFormatoDocumentoDetalle
+                    ? `Selecciona o arrastra el documento adjunto en formato ${formatosPermitidos.join(", ")}.`
+                    : "Para actualizar el documento selecciona o arrastra un archivo en formato .pdf, .pptx, .docx, .xls o .xlsx.";
 
             contenidoIdActualizarDocumentoDetalle = Number(contenidoId) || null;
 
@@ -753,9 +778,11 @@
             const configuracion = obtenerConfiguracionFormatoDetalle();
             const descripcion = agregarFormatoNormaDetalle
                 ? `Se agrega el formato adjunto "${window.archivoActualizarDocumentoDetalleSeleccionado?.name || ""}" a la norma "${tituloNormaFormatoDetalle}".`
-                : `${configuracion.descripcionBitacora}. ` +
-                `ContenidoId: ${contenidoIdActualizarDocumentoDetalle}. ` +
-                `DocumentoId: ${documentoIdActualizarDocumentoDetalle}`;
+                : agregarFormatoDocumentoDetalle
+                    ? `Se agrega el documento adjunto "${window.archivoActualizarDocumentoDetalleSeleccionado?.name || ""}" al documento "${tituloDocumentoFormatoDetalle}".`
+                    : `${configuracion.descripcionBitacora}. ` +
+                    `ContenidoId: ${contenidoIdActualizarDocumentoDetalle}. ` +
+                    `DocumentoId: ${documentoIdActualizarDocumentoDetalle}`;
 
             try {
                 await window.bitacoraService.operationLog(
@@ -1055,14 +1082,16 @@
         }
 
         escuchar(document, "click", function (event) {
-            const agregar = event.target.closest(".btn-agregar-formato-norma");
+            const agregar = event.target.closest(".btn-agregar-formato-norma, .btn-cargar-documento-adjunto");
             if (agregar) {
                 event.preventDefault();
                 event.stopPropagation();
                 abrirModalActualizarDocumentoDetalle({
                     contenidoId: agregar.dataset.contenidoId,
-                    agregarFormatoNorma: true,
+                    agregarFormatoNorma: agregar.classList.contains("btn-agregar-formato-norma"),
+                    agregarFormatoDocumento: agregar.classList.contains("btn-cargar-documento-adjunto"),
                     tituloNorma: agregar.dataset.tituloNorma || "",
+                    tituloDocumento: agregar.dataset.tituloDocumento || "",
                 });
                 return;
             }

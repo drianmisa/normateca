@@ -1,0 +1,343 @@
+<div class="leyenda-clasificacion-root">
+    <div class="modal fade leyenda-modal" id="modal-leyenda-clasificacion" tabindex="-1"
+        role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="titulo-modal-leyenda">
+        <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title d-flex align-items-center">
+                    <span class="leyenda-icono"><i class="bi bi-file-earmark-pdf"></i></span>
+                    <span id="titulo-modal-leyenda">Agregar leyenda</span>
+                </h5>
+                <button type="button" class="leyenda-cerrar" data-cerrar-leyenda="true" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="ayuda-modal-leyenda">Selecciona o arrastra un PDF de hasta 5 MB y captura la fecha de clasificación.</p>
+                <div class="form-group">
+                    <label for="fecha-clasificacion-leyenda">Fecha de clasificación <span class="text-danger">*</span></label>
+                    <input type="date" class="form-control" id="fecha-clasificacion-leyenda" required>
+                </div>
+                <input type="file" id="archivo-leyenda-clasificacion" accept=".pdf" hidden>
+                <div class="leyenda-selector">
+                    <span id="nombre-archivo-leyenda">Sin archivos seleccionados</span>
+                    <button type="button" class="btn btn-outline-secondary" id="limpiar-archivo-leyenda" disabled>Limpiar</button>
+                </div>
+                <div class="leyenda-upload" id="upload-leyenda-clasificacion" role="button" tabindex="0"
+                    aria-label="Seleccionar o arrastrar un archivo PDF">
+                    <i class="bi bi-download"></i>
+                    <span>Arrastra y suelta el archivo PDF aquí o haz clic para seleccionarlo</span>
+                </div>
+                <div id="mensaje-modal-leyenda" class="text-danger mt-3" role="alert" aria-live="polite" hidden></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-cerrar-leyenda="true">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="guardar-leyenda-clasificacion" disabled>Guardar leyenda</button>
+            </div>
+        </div></div>
+    </div>
+</div>
+
+<style>
+    .leyenda-clasificacion-root .leyenda-modal {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 1060;
+        overflow-y: auto;
+        background: transparent;
+    }
+    .leyenda-clasificacion-root .leyenda-modal .modal-content {
+        border: 1px solid #d9dff5;
+        border-radius: 10px;
+        box-shadow: 0 12px 35px rgba(0, 0, 0, .2);
+    }
+    .leyenda-clasificacion-root .leyenda-modal .modal-header {
+        padding: 20px 24px;
+        border-bottom: 1px solid #e3e3e3;
+        align-items: center;
+    }
+    .leyenda-clasificacion-root .leyenda-icono {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        margin-right: 12px;
+        border: 2px solid #8a3d62;
+        border-radius: 50%;
+        color: #8a3d62;
+    }
+    .leyenda-clasificacion-root .leyenda-cerrar {
+        border: 0;
+        background: transparent;
+        font-size: 28px;
+        line-height: 1;
+        color: #555;
+    }
+    .leyenda-clasificacion-root .leyenda-modal .modal-body {
+        padding: 24px;
+    }
+    .leyenda-clasificacion-root .leyenda-selector {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 14px;
+        border: 1px solid #d9dff5;
+        border-radius: 6px;
+        margin-bottom: 18px;
+    }
+    .leyenda-clasificacion-root #nombre-archivo-leyenda {
+        overflow-wrap: anywhere;
+    }
+    .leyenda-clasificacion-root .leyenda-upload {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        min-height: 150px;
+        padding: 24px;
+        border: 2px dashed #b7becf;
+        border-radius: 8px;
+        background: #fafbff;
+        cursor: pointer;
+        text-align: center;
+    }
+    .leyenda-clasificacion-root .leyenda-upload > i {
+        font-size: 32px;
+        color: #8a3d62;
+    }
+    .leyenda-clasificacion-root .leyenda-upload.arrastrando {
+        border-color: #8a3d62;
+        background: #f4eef1;
+    }
+    #backdrop-leyenda-clasificacion {
+        position: fixed;
+        inset: 0;
+        z-index: 1059;
+        background: rgba(0, 0, 0, .5);
+    }
+</style>
+
+<script>
+    (function () {
+        window.controladorModalLeyendaDetalle?.abort();
+        const controlador = new AbortController();
+        window.controladorModalLeyendaDetalle = controlador;
+        const estado = { guardando: false, abriendo: false, contenidoId: "", versionId: "", leyendaId: "", fechaOriginal: "", archivo: null, tituloNorma: "", consecutivo: "" };
+        const elemento = (id) => document.getElementById(id);
+        function escuchar(tipo, callback) {
+            document.addEventListener(tipo, callback, { signal: controlador.signal });
+        }
+        function mensaje(texto = "") {
+            const aviso = elemento("mensaje-modal-leyenda");
+            if (aviso) { aviso.textContent = texto; aviso.hidden = !texto; }
+        }
+        function idValido(valor) {
+            return Number.isSafeInteger(Number(valor)) && Number(valor) > 0;
+        }
+        function fechaValida(fecha) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return false;
+            const valor = new Date(`${fecha}T00:00:00Z`);
+            return !Number.isNaN(valor.getTime()) && valor.toISOString().slice(0, 10) === fecha;
+        }
+        function validarArchivo(archivo) {
+            if (!/\.pdf$/i.test(archivo?.name || "")) throw new Error("Solo se permiten archivos PDF.");
+            if (!archivo.size || archivo.size > 5 * 1024 * 1024) throw new Error("El archivo PDF debe tener contenido y no superar los 5 MB.");
+        }
+        function validarFormulario() {
+            if (!idValido(estado.contenidoId) || !idValido(estado.versionId)) return "No se encontró la norma o su versión vigente. Vuelva a consultar el detalle.";
+            if (estado.leyendaId && !idValido(estado.leyendaId)) return "No se encontró el identificador de la leyenda.";
+            const fecha = elemento("fecha-clasificacion-leyenda")?.value || "";
+            if (!fechaValida(fecha)) return "Capture una fecha de clasificación válida.";
+            if (!estado.leyendaId && !estado.archivo) return "Selecciona un archivo PDF.";
+            if (estado.leyendaId && !estado.archivo && fecha === estado.fechaOriginal) return "No hay cambios para guardar.";
+            return "";
+        }
+        function actualizarControles() {
+            const guardar = elemento("guardar-leyenda-clasificacion");
+            const limpiar = elemento("limpiar-archivo-leyenda");
+            const nombre = elemento("nombre-archivo-leyenda");
+            if (guardar) guardar.disabled = estado.guardando || Boolean(validarFormulario());
+            if (limpiar) limpiar.disabled = estado.guardando || !estado.archivo;
+            if (nombre) nombre.textContent = estado.archivo?.name || (estado.leyendaId ? "Se conservará el PDF actual" : "Sin archivos seleccionados");
+            const fecha = elemento("fecha-clasificacion-leyenda");
+            if (fecha) fecha.disabled = estado.guardando;
+        }
+        function seleccionarArchivo(archivo) {
+            if (estado.guardando) return;
+            try {
+                validarArchivo(archivo);
+                estado.archivo = archivo;
+                mensaje();
+            } catch (error) {
+                estado.archivo = null;
+                mensaje(error.message);
+                if (elemento("archivo-leyenda-clasificacion")) elemento("archivo-leyenda-clasificacion").value = "";
+            }
+            actualizarControles();
+        }
+        function rechazarSeleccion(texto) {
+            estado.archivo = null;
+            if (elemento("archivo-leyenda-clasificacion")) elemento("archivo-leyenda-clasificacion").value = "";
+            mensaje(texto);
+            actualizarControles();
+        }
+        function cerrar(forzar = false) {
+            if (estado.guardando && !forzar) return;
+            const modal = elemento("modal-leyenda-clasificacion");
+            if (!modal?.classList.contains("show")) return;
+            if (modal) { modal.classList.remove("show"); modal.style.display = "none"; modal.setAttribute("aria-hidden", "true"); }
+            elemento("backdrop-leyenda-clasificacion")?.remove();
+            document.body.classList.remove("modal-open");
+        }
+        async function abrir(datos = {}) {
+            if (estado.guardando || estado.abriendo) return;
+            estado.abriendo = true;
+            try {
+                const esAdmin = typeof window.usuarioEsAdminNormateca === "function"
+                    ? await window.usuarioEsAdminNormateca()
+                    : [2, 3].includes(Number(window.obtenerRolNORMATECA?.()?.permisos));
+                if (!esAdmin) throw new Error("Solo los administradores pueden agregar o actualizar leyendas.");
+                const modal = elemento("modal-leyenda-clasificacion");
+                if (!modal) throw new Error("No se encontró el modal de leyendas de clasificación.");
+                estado.contenidoId = datos.contenidoId || "";
+                estado.versionId = datos.versionId || "";
+                estado.leyendaId = datos.leyendaId || "";
+                estado.fechaOriginal = String(datos.fechaClasificacion || "").slice(0, 10);
+                estado.tituloNorma = datos.tituloNorma || "";
+                estado.consecutivo = datos.consecutivo || "";
+                estado.archivo = null;
+                const editar = Boolean(estado.leyendaId);
+                elemento("titulo-modal-leyenda").textContent = editar ? "Actualizar leyenda" : "Agregar leyenda";
+                elemento("guardar-leyenda-clasificacion").textContent = editar ? "Actualizar leyenda" : "Guardar leyenda";
+                elemento("ayuda-modal-leyenda").textContent = editar
+                    ? "Puedes cambiar la fecha de clasificación, reemplazar el PDF o modificar ambos. PDF de hasta 5 MB."
+                    : "Selecciona o arrastra un PDF de hasta 5 MB y captura la fecha de clasificación.";
+                elemento("fecha-clasificacion-leyenda").value = estado.fechaOriginal;
+                elemento("archivo-leyenda-clasificacion").value = "";
+                mensaje();
+                actualizarControles();
+                if (!elemento("backdrop-leyenda-clasificacion")) {
+                    const fondo = document.createElement("div");
+                    fondo.id = "backdrop-leyenda-clasificacion";
+                    document.body.appendChild(fondo);
+                }
+                document.body.classList.add("modal-open");
+                modal.style.display = "block";
+                modal.classList.add("show");
+                modal.setAttribute("aria-hidden", "false");
+            } catch (error) {
+                window.abrirModal?.({ paso: 2, tipo: "Error", titulo: "Error", contenido: error.message, btnAceptar: "Cerrar" });
+            } finally {
+                estado.abriendo = false;
+            }
+        }
+        async function registrar(datos, metodo, status, texto, correcto) {
+            try {
+                const nombre = `Leyenda de clasificación ${datos.consecutivo || ""}`.trim();
+                await window.bitacoraService?.operationLog(
+                    metodo, "Inventario", metodo === "POST" ? "Agregar leyenda de clasificación" : "Actualizar leyenda de clasificación",
+                    `${correcto ? "Se guardó" : "No se pudo guardar"} "${nombre}" de la norma "${datos.tituloNorma}".`,
+                    Number(status || 500), texto || ""
+                );
+            } catch (error) { console.error("[Leyendas] Error al registrar la bitácora:", error); }
+        }
+        async function guardar() {
+            if (estado.guardando) return;
+            const errorFormulario = validarFormulario();
+            if (errorFormulario) { mensaje(errorFormulario); return; }
+            const datos = { ...estado, fecha: elemento("fecha-clasificacion-leyenda").value };
+            const editar = Boolean(datos.leyendaId);
+            const metodo = editar ? "PATCH" : "POST";
+            let status = 500;
+            let resultadoModal;
+            estado.guardando = true;
+            actualizarControles();
+            mensaje();
+            window.mostrarLoaderPeticion?.();
+            try {
+                sessionStorage.setItem("functional-id", editar ? "Actualizar leyenda de clasificación" : "Agregar leyenda de clasificación");
+                if (typeof window.tokenizerTransactionId !== "function" || typeof window.getGlobalHeaders !== "function") throw new Error("No se encuentran disponibles los servicios de autenticación.");
+                await window.tokenizerTransactionId();
+                const headers = { ...await window.getGlobalHeaders() };
+                delete headers["Content-Type"];
+                delete headers["content-type"];
+                const formData = new FormData();
+                if (datos.archivo) formData.append("archivo", datos.archivo, datos.archivo.name);
+                if (!editar || datos.fecha !== datos.fechaOriginal) formData.append("fechaClasificacion", datos.fecha);
+                const baseUrl = String(window.apiConfig?.normativas || "").replace(/\/+$/, "");
+                if (!baseUrl) throw new Error("No se encontró la URL base de normativas.");
+                const endpoint = `/api/v1/inventario/normas/${encodeURIComponent(datos.contenidoId)}/leyendas${editar ? `/${encodeURIComponent(datos.leyendaId)}` : ""}?versionId=${encodeURIComponent(datos.versionId)}`;
+                const response = await fetch(`${baseUrl}${endpoint}`, { method: metodo, headers, body: formData });
+                status = response.status;
+                const texto = await response.text();
+                let resultado;
+                try { resultado = texto ? JSON.parse(texto) : {}; } catch { resultado = { message: texto }; }
+                if (!response.ok || Number(resultado?.statusCode) >= 400 || resultado?.errorMessageDTO) {
+                    status = Number(resultado?.errorMessageDTO?.statusCode || resultado?.statusCode || status);
+                    throw new Error(resultado?.errorMessageDTO?.message || resultado?.message || "No fue posible guardar la leyenda.");
+                }
+                datos.consecutivo = resultado?.dataResponse?.consecutivo || datos.consecutivo;
+                await registrar(datos, metodo, status, resultado?.message || "Leyenda guardada correctamente", true);
+                cerrar(true);
+                // Un fallo al refrescar no convierte una escritura exitosa en un error de guardado.
+                try { await window.obtenerInformacionTabla?.(); } catch (error) { console.error("[Leyendas] Error al refrescar el detalle:", error); }
+                resultadoModal = { paso: 2, tipo: "Aceptar", titulo: "Completado", contenido: resultado?.message || "Leyenda guardada correctamente", btnAceptar: "Cerrar" };
+            } catch (error) {
+                await registrar(datos, metodo, status, error.message, false);
+                cerrar(true);
+                resultadoModal = { paso: 2, tipo: "Error", titulo: "Error", contenido: error.message || "No fue posible guardar la leyenda.", btnAceptar: "Cerrar" };
+            } finally {
+                estado.guardando = false;
+                actualizarControles();
+                window.ocultarLoaderPeticion?.();
+                setTimeout(() => window.abrirModal?.(resultadoModal), 500);
+            }
+        }
+
+        escuchar("click", function (event) {
+            const abrirBoton = event.target.closest(".btn-agregar-leyenda-clasificacion, .btn-editar-leyenda-clasificacion");
+            if (abrirBoton) { event.preventDefault(); event.stopPropagation(); abrir({ ...abrirBoton.dataset }); return; }
+            const cerrarBoton = event.target.closest("[data-cerrar-leyenda], #backdrop-leyenda-clasificacion");
+            if (cerrarBoton) { event.preventDefault(); cerrar(); return; }
+            if (event.target.closest("#guardar-leyenda-clasificacion")) { event.preventDefault(); guardar(); return; }
+            if (event.target.closest("#limpiar-archivo-leyenda")) {
+                if (estado.guardando) return;
+                estado.archivo = null; elemento("archivo-leyenda-clasificacion").value = ""; mensaje(); actualizarControles(); return;
+            }
+            if (event.target.closest("#upload-leyenda-clasificacion") && !estado.guardando) elemento("archivo-leyenda-clasificacion")?.click();
+        });
+        escuchar("change", function (event) {
+            if (event.target.id === "archivo-leyenda-clasificacion") {
+                if (event.target.files?.length > 1) { rechazarSeleccion("Solo puedes cargar un archivo a la vez."); return; }
+                if (event.target.files?.[0]) seleccionarArchivo(event.target.files[0]);
+            }
+            if (event.target.id === "fecha-clasificacion-leyenda") { mensaje(); actualizarControles(); }
+        });
+        escuchar("input", function (event) {
+            if (event.target.id === "fecha-clasificacion-leyenda") actualizarControles();
+        });
+        ["dragenter", "dragover", "dragleave", "dragend", "drop"].forEach(function (tipo) {
+            escuchar(tipo, function (event) {
+                const upload = event.target.closest("#upload-leyenda-clasificacion");
+                if (!upload) return;
+                event.preventDefault(); event.stopPropagation();
+                if (estado.guardando) return;
+                if (tipo === "dragenter" || tipo === "dragover") upload.classList.add("arrastrando");
+                else upload.classList.remove("arrastrando");
+                if (tipo === "drop") {
+                    const archivos = Array.from(event.dataTransfer?.files || []);
+                    if (archivos.length !== 1) { rechazarSeleccion("Selecciona un solo archivo PDF."); return; }
+                    seleccionarArchivo(archivos[0]);
+                }
+            });
+        });
+        escuchar("keydown", function (event) {
+            if (event.key === "Escape") cerrar();
+            if ((event.key === "Enter" || event.key === " ") && event.target.id === "upload-leyenda-clasificacion" && !estado.guardando) {
+                event.preventDefault(); elemento("archivo-leyenda-clasificacion")?.click();
+            }
+        });
+        window.abrirModalLeyendaClasificacion = abrir;
+    })();
+</script>
