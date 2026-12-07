@@ -45,7 +45,7 @@
 
                             <input type="text" id="titulo-editar-norma-inv"
                                 class="form-control editar-norma-inv-dato-bloqueable"
-                                placeholder="Ingresa el título de la norma" autocomplete="off">
+                                placeholder="Ingresa el título de la norma" autocomplete="off" maxlength="200">
                         </div>
 
                         <div class="editar-norma-inv-fila">
@@ -449,6 +449,10 @@
             width: 100%;
         }
     }
+    .editar-norma-inv-root .editar-norma-inv-mensaje-campo[data-campo="titulo-editar-norma-inv"],
+    .editar-norma-inv-root .editar-norma-inv-mensaje-campo[data-campo="clasificacion-editar-norma-inv"] {
+        color: #dc3545 !important;
+    }
 </style>
 
 
@@ -610,6 +614,12 @@
 
             if (!valido) {
                 throw new Error("Solo se permiten archivos .pdf");
+            }
+
+            if (archivo.size > 100 * 1024 * 1024) {
+                throw new Error(
+                    "El archivo supera el límite de 100 MB permitido. Seleccione un archivo de menor tamaño."
+                );
             }
 
             return true;
@@ -846,6 +856,11 @@
 
             if (!datos.titulo) {
                 marcarError("titulo-editar-norma-inv");
+            } else if (datos.titulo.length > 200) {
+                marcarError(
+                    "titulo-editar-norma-inv",
+                    "El título de la norma no debe exceder los 200 caracteres."
+                );
             }
 
             /* =====================================================
