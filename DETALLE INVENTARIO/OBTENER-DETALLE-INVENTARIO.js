@@ -201,6 +201,9 @@
                     console.error("[Detalle inventario] Consulta de Enciclopedia:", error);
                 }
             }
+            if (tipo === "NORMA" && !contenidoNoEncontrado) {
+                pintarAsociacionDetalle(enciclopedia?.asociacion);
+            }
             const mostrarLeyendas = enciclopedia?.tipoEnciclopedia === true;
             const tipoEnciclopediaActual = typeof enciclopedia?.tipoEnciclopedia === "boolean"
                 ? enciclopedia.tipoEnciclopedia
@@ -1174,6 +1177,19 @@
                 data-titulo-norma="${escaparDatoDocumento(detalle.titulo ?? "")}">Agregar leyenda</button>`;
             contenedor.querySelector("hr.red")?.insertAdjacentElement("afterend", acciones);
         }
+    }
+
+    function pintarAsociacionDetalle(asociacion) {
+        const informacion = document.querySelector("#detalle-documento-header .bloque-inf");
+        if (!informacion) return;
+        informacion.querySelector(".detalle-asociacion")?.remove();
+        const texto = typeof asociacion === "string" ? asociacion.trim() : "";
+        if (!texto) return;
+        const linea = document.createElement("div");
+        linea.className = "detalle-meta detalle-asociacion mt-2";
+        linea.style.fontWeight = "400";
+        linea.innerHTML = `<strong>Asociación</strong>: ${escaparDatoDocumento(texto)}`;
+        informacion.appendChild(linea);
     }
 
     function pintarControlTipoEnciclopedia(detalle, tipoEnciclopedia, idDocumento) {
