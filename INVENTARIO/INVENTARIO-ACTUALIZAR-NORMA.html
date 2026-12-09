@@ -1598,6 +1598,22 @@
                 ocultarMensajeEditarNormaInv();
             });
 
+            [
+                ["titulo-editar-norma-inv", "input"],
+                ["clasificacion-editar-norma-inv", "change"],
+            ].forEach(function ([id, evento]) {
+                const campo = obtenerElementoEditarNormaInv(id);
+                campo?.addEventListener(evento, function () {
+                    const valor = campo.value.trim();
+                    if (!valor || (id === "titulo-editar-norma-inv" && valor.length > 200)) return;
+
+                    campo.classList.remove("editar-norma-inv-error-campo");
+                    campo.parentNode.querySelector(
+                        `.editar-norma-inv-mensaje-campo[data-campo="${id}"]`
+                    )?.remove();
+                });
+            });
+
             clasificacion?.addEventListener("change", function () {
                 actualizarAlertaClasificacionEditarNormaInv();
             });

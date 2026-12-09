@@ -1,0 +1,32 @@
+[
+  {
+    "archivo": "JSZIP-3.10.1.js",
+    "version": "3.10.1",
+    "origen": "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
+    "sha256Original": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e"
+  },
+  {
+    "archivo": "DOCX-PREVIEW-0.3.6.js",
+    "version": "0.3.6",
+    "origen": "https://cdn.jsdelivr.net/npm/docx-preview@0.3.6/dist/docx-preview.min.js",
+    "sha256Original": "3573b8d993442316042e95c782338b503b2a7cd573d336db894b87799c9d3097"
+  },
+  {
+    "archivo": "SHEETJS-0.18.5.js",
+    "version": "0.18.5",
+    "origen": "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",
+    "sha256Original": "c9506197caf809a075b6dee1da0d36fb19da7158ffe8a88e7b0c96c5d8623c99"
+  },
+  {
+    "archivo": "PDFJS-3.11.174.js",
+    "version": "3.11.174",
+    "origen": "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+    "sha256Original": "5b5799e6f8c680663207ac5b42ee14eed2a406fa7af48f50c154f0c0b1566946"
+  },
+  {
+    "archivo": "pdf.worker.min.js",
+    "version": "3.11.174",
+    "origen": "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
+    "sha256Original": "feabdf309770ed24bba31a5467836cdc8cf639c705af27d52b585b041bb8527b"
+  }
+]
