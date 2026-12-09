@@ -943,7 +943,7 @@
                     </td>
           
                     <td class="text-center">
-                      ${iconoArchivoPorTipo(item.tipo)}
+                      ${extensionArchivoPorTipo(item.tipo, item.nombre)}
                     </td>
           
                     <td>
@@ -1638,16 +1638,21 @@
         }).replace(/\//g, separador);
     }
 
-    function iconoArchivoPorTipo(tipo) {
-        const extension = (tipo || "").toLowerCase();
+    function extensionArchivoPorTipo(tipo, nombre) {
+        const valor = String(tipo || "").trim().toLowerCase().replace(/^\.+/, "");
+        const extensionesMime = {
+            "application/pdf": "pdf",
+            "application/msword": "doc",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+            "application/vnd.ms-excel": "xls",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+            "application/vnd.ms-powerpoint": "ppt",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+        };
+        const extension = extensionesMime[valor.split(";")[0].trim()] ||
+            (/^[a-z0-9]+$/.test(valor) ? valor : obtenerExtensionArchivo(nombre));
 
-        if (extension.includes("pdf")) return `<i class="bi bi-filetype-pdf"></i>`;
-        if (extension.includes("doc") || extension.includes("word"))
-            return `<i class="bi bi-filetype-doc"></i>`;
-        if (extension.includes("xls") || extension.includes("excel"))
-            return `<i class="bi bi-filetype-xls"></i>`;
-
-        return `<i class="bi bi-file-earmark"></i>`;
+        return extension ? escaparDatoDocumento(`.${extension}`) : "";
     }
 
     function aplicarEstilosDetalleTabla(selector = "#tabla-dinamica") {
