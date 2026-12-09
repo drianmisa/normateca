@@ -192,8 +192,9 @@
         flex: 1 1 auto;
         width: 100%;
         min-height: 0;
-        padding: 18px;
+        padding: 12px;
         overflow: auto;
+        overflow-y: scroll;
         overscroll-behavior: contain;
         text-align: center;
         background: #525659;
@@ -771,6 +772,7 @@ window.rutasLibreriasVisorNormateca = {
         const visorAnterior = document.querySelector("#modal-visor-documento");
 
         if (visorAnterior) {
+            visorAnterior.limpiarAjusteAnchoVisor?.();
             visorAnterior.remove();
         }
 
@@ -1045,7 +1047,7 @@ window.rutasLibreriasVisorNormateca = {
             <div class="content-pdf">
               <iframe
                 class="iframe-pdf"
-                src="${rutaVisualizacionPdf}#toolbar=0&navpanes=0&scrollbar=1"
+                src="${rutaVisualizacionPdf}#toolbar=0&navpanes=0&scrollbar=1&view=FitH&zoom=page-width"
                 frameborder="0"
                 draggable="false"
                 allow="fullscreen"
@@ -1093,6 +1095,7 @@ window.rutasLibreriasVisorNormateca = {
     width: 100%;
     height: 70vh;
     overflow: auto;
+    overflow-y: scroll;
     background: #f3f3f3;
     border: 1px solid #dee2e6;
     }
@@ -1121,12 +1124,19 @@ window.rutasLibreriasVisorNormateca = {
     }
     
     #modal-visor-documento .office-documento-contenido .docx-wrapper {
-    padding: 24px !important;
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 12px !important;
     background: #e9ecef !important;
     }
     
     #modal-visor-documento .office-documento-contenido .docx-wrapper > section.docx {
-    margin: 0 auto 24px auto !important;
+    flex-shrink: 0;
+    margin: 0 !important;
     }
     
     #modal-visor-documento .visor-excel-hojas {
@@ -1202,9 +1212,34 @@ window.rutasLibreriasVisorNormateca = {
 
         let pdfDocumento = null;
         let escalaActual = Number(data.escalaInicial) || 1;
+        let ajustarPdfAutomaticamente = true;
         let renderId = 0;
         let modalCerrado = false;
         let urlObjetoTemporal = urlObjetoTemporalInicial;
+        let observadorAnchoVisor = null;
+        let temporizadorAjusteAncho = null;
+
+        const obtenerAnchoContenidoVisor = function (elemento) {
+            if (!elemento) return 0;
+            const estilo = window.getComputedStyle(elemento);
+            return Math.max(0, elemento.clientWidth -
+                (parseFloat(estilo.paddingLeft) || 0) -
+                (parseFloat(estilo.paddingRight) || 0));
+        };
+
+        const ajustarDocxAlAncho = function () {
+            if (modalCerrado || !modal.isConnected) return;
+            const wrapper = modal.querySelector('.office-documento-contenido .docx-wrapper');
+            const anchoDisponible = obtenerAnchoContenidoVisor(wrapper);
+            if (!anchoDisponible) return;
+
+            wrapper.querySelectorAll(':scope > section.docx').forEach(function (pagina) {
+                // offsetWidth conserva el ancho de la hoja sin el zoom aplicado.
+                // Escalar toda la hoja mantiene márgenes, imágenes y proporciones.
+                const anchoOriginal = pagina.offsetWidth;
+                if (anchoOriginal > 0) pagina.style.zoom = String(anchoDisponible / anchoOriginal);
+            });
+        };
 
         const limitarNumero = function (numero, minimo, maximo) {
             return Math.min(Math.max(numero, minimo), maximo);
@@ -1251,6 +1286,11 @@ window.rutasLibreriasVisorNormateca = {
             }
 
             const renderActual = ++renderId;
+            const anchoDisponible = obtenerAnchoContenidoVisor(
+                modal.querySelector('.pdf-protegido-scroll')
+            );
+            const ajusteAutomatico = ajustarPdfAutomaticamente;
+            const escalaManual = escalaActual;
 
             paginasContenedor.innerHTML = "";
 
@@ -1272,9 +1312,19 @@ window.rutasLibreriasVisorNormateca = {
                     }
 
                     const pagina = await pdfDocumento.getPage(numeroPagina);
+                    if (modalCerrado || renderActual !== renderId || !modal.isConnected) return;
+
+                    const viewportBase = pagina.getViewport({ scale: 1 });
+                    const escalaPagina = ajusteAutomatico && anchoDisponible > 0
+                        ? anchoDisponible / viewportBase.width
+                        : escalaManual;
+                    if (numeroPagina === 1) {
+                        escalaActual = escalaPagina;
+                        actualizarZoomTexto();
+                    }
 
                     const viewport = pagina.getViewport({
-                        scale: escalaActual,
+                        scale: escalaPagina,
                     });
 
                     const pixelRatio = window.devicePixelRatio || 1;
@@ -1303,7 +1353,7 @@ window.rutasLibreriasVisorNormateca = {
                     }).promise;
                 }
 
-                if (loader) {
+                if (loader && renderActual === renderId && !modalCerrado) {
                     loader.style.display = "none";
                 }
             } catch (error) {
@@ -1584,6 +1634,8 @@ window.rutasLibreriasVisorNormateca = {
                     );
                 }
 
+                ajustarDocxAlAncho();
+
                 if (loader) {
                     loader.style.display = "none";
                 }
@@ -1757,6 +1809,39 @@ window.rutasLibreriasVisorNormateca = {
             }
         };
 
+        const programarAjusteAnchoVisor = function () {
+            clearTimeout(temporizadorAjusteAncho);
+            temporizadorAjusteAncho = setTimeout(function () {
+                if (modalCerrado || !modal.isConnected) return;
+                ajustarDocxAlAncho();
+                if (pdfDocumento && ajustarPdfAutomaticamente) renderizarPdfProtegido();
+            }, 100);
+        };
+
+        modal.limpiarAjusteAnchoVisor = function () {
+            clearTimeout(temporizadorAjusteAncho);
+            observadorAnchoVisor?.disconnect();
+            window.removeEventListener('resize', programarAjusteAnchoVisor);
+        };
+
+        const areaAjustable = esDocumentoPdf ? modal.querySelector('.pdf-protegido-scroll') :
+            extensionDocumento === 'docx' ? modal.querySelector('.content-office') : null;
+        if (areaAjustable) {
+            if (typeof ResizeObserver === 'function') {
+                let anchoAnterior = areaAjustable.clientWidth;
+                observadorAnchoVisor = new ResizeObserver(function () {
+                    const anchoActual = areaAjustable.clientWidth;
+                    if (anchoActual > 0 && anchoActual !== anchoAnterior) {
+                        anchoAnterior = anchoActual;
+                        programarAjusteAnchoVisor();
+                    }
+                });
+                observadorAnchoVisor.observe(areaAjustable);
+            } else {
+                window.addEventListener('resize', programarAjusteAnchoVisor);
+            }
+        }
+
         /*
             
             PROTECCIÓN GENERAL
@@ -1805,6 +1890,7 @@ window.rutasLibreriasVisorNormateca = {
         modal
             .querySelector(".btn-zoom-menos")
             ?.addEventListener("click", async function () {
+                ajustarPdfAutomaticamente = false;
                 escalaActual = limitarNumero(
                     escalaActual - Number(data.pasoZoom),
                     Number(data.escalaMinima),
@@ -1817,6 +1903,7 @@ window.rutasLibreriasVisorNormateca = {
         modal
             .querySelector(".btn-zoom-mas")
             ?.addEventListener("click", async function () {
+                ajustarPdfAutomaticamente = false;
                 escalaActual = limitarNumero(
                     escalaActual + Number(data.pasoZoom),
                     Number(data.escalaMinima),
@@ -1833,26 +1920,7 @@ window.rutasLibreriasVisorNormateca = {
                     return;
                 }
 
-                const scrollContenedor = modal.querySelector(".pdf-protegido-scroll");
-
-                if (!scrollContenedor) {
-                    return;
-                }
-
-                const primeraPagina = await pdfDocumento.getPage(1);
-
-                const viewportBase = primeraPagina.getViewport({
-                    scale: 1,
-                });
-
-                const anchoDisponible = Math.max(scrollContenedor.clientWidth - 36, 100);
-
-                escalaActual = limitarNumero(
-                    anchoDisponible / viewportBase.width,
-                    Number(data.escalaMinima),
-                    Number(data.escalaMaxima)
-                );
-
+                ajustarPdfAutomaticamente = true;
                 await renderizarPdfProtegido();
             });
 
@@ -1866,6 +1934,7 @@ window.rutasLibreriasVisorNormateca = {
         const cerrarVisor = async function () {
             modalCerrado = true;
             renderId++;
+            modal.limpiarAjusteAnchoVisor();
 
             document.body.classList.remove("pagina-documento-protegido");
 
