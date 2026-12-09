@@ -157,6 +157,20 @@
         min-width: 0;
       }
 
+      .${CLASE_SUGERENCIA}-codigo {
+        display: block;
+        margin-bottom: 0.15rem;
+        color: #495057;
+        font-size: 0.875em;
+        font-weight: 700;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+      }
+
+      .${CLASE_SUGERENCIA}-con-codigo .${CLASE_SUGERENCIA}-semaforo {
+        margin-top: calc(1.225em + 0.55rem);
+      }
+
       .${CLASE_SUGERENCIA}-titulo {
         display: block;
         font-weight: 600;
@@ -395,6 +409,14 @@
 
             const contenido = document.createElement("span");
             contenido.className = `${CLASE_SUGERENCIA}-contenido`;
+            const codigo = String(registro.codigo ?? "").trim();
+            if (codigo) {
+                const lineaCodigo = document.createElement("span");
+                lineaCodigo.className = `${CLASE_SUGERENCIA}-codigo`;
+                lineaCodigo.textContent = codigo;
+                contenido.appendChild(lineaCodigo);
+                sugerencia.classList.add(`${CLASE_SUGERENCIA}-con-codigo`);
+            }
             const titulo = document.createElement("span");
             titulo.className = `${CLASE_SUGERENCIA}-titulo`;
             titulo.textContent = registro.titulo || registro.codigo;
@@ -407,7 +429,7 @@
             sugerencia.title = "Vista previa";
             sugerencia.setAttribute(
                 "aria-label",
-                `Ver ${registro.titulo || registro.codigo}. Fecha de vigencia: ${formatearFechaVigencia(registro.fechaDesde)}${color ? `. Semáforo: ${registro.semaforo}` : ""}`
+                `Ver ${codigo ? `${codigo}. ` : ""}${registro.titulo || registro.codigo}. Fecha de vigencia: ${formatearFechaVigencia(registro.fechaDesde)}${color ? `. Semáforo: ${registro.semaforo}` : ""}`
             );
             sugerencia.setAttribute("role", "option");
 
