@@ -241,6 +241,7 @@
         }
 
         const filas = usuarios.map(function (usuario) {
+            const puedeAsignarPermisos = usuario.activo === true && usuario.registradoLiferay === true;
             const urlPermisos =
                 "/web/normateca/administracion-permisos" +
                 `?criterioBusqueda=${encodeURIComponent(usuario.criterioBusqueda)}` +
@@ -310,8 +311,14 @@
       
               <td>
                 <a
-                  class="btn btn-primary"
-                  href="${escaparHtml(urlPermisos)}"
+                  class="btn btn-primary btn-asignar-permisos-usuario${puedeAsignarPermisos ? "" : " disabled"}"
+                  data-url-permisos="${escaparHtml(urlPermisos)}"
+                  data-registrado-liferay="${usuario.registradoLiferay === true}"
+                  role="link"
+                  aria-disabled="${!puedeAsignarPermisos}"
+                  ${puedeAsignarPermisos
+                    ? `href="${escaparHtml(urlPermisos)}"`
+                    : 'tabindex="-1" style="background-color: #adb5bd !important; border-color: #adb5bd !important; color: #fff !important; pointer-events: none !important; cursor: not-allowed;"'}
                 >
                   Asignar permisos
                 </a>
@@ -576,6 +583,30 @@
 (() => {
     const switchesEnProceso = new WeakSet();
 
+    function actualizarBotonPermisosFila(switchUsuario, activo) {
+        const boton = switchUsuario.closest("tr")?.querySelector(".btn-asignar-permisos-usuario");
+        if (!boton) return;
+
+        const puedeAsignarPermisos = activo === true && boton.dataset.registradoLiferay === "true";
+        boton.classList.toggle("disabled", !puedeAsignarPermisos);
+        boton.setAttribute("aria-disabled", String(!puedeAsignarPermisos));
+        if (puedeAsignarPermisos) {
+            boton.setAttribute("href", boton.dataset.urlPermisos);
+            boton.removeAttribute("tabindex");
+            ["background-color", "border-color", "color", "pointer-events", "cursor"].forEach(
+                (propiedad) => boton.style.removeProperty(propiedad)
+            );
+        } else {
+            boton.removeAttribute("href");
+            boton.setAttribute("tabindex", "-1");
+            boton.style.setProperty("background-color", "#adb5bd", "important");
+            boton.style.setProperty("border-color", "#adb5bd", "important");
+            boton.style.setProperty("color", "#fff", "important");
+            boton.style.setProperty("pointer-events", "none", "important");
+            boton.style.setProperty("cursor", "not-allowed");
+        }
+    }
+
     function obtenerDato(valor) {
         return String(valor ?? "").trim() || "Sin dato";
     }
@@ -763,6 +794,7 @@
                         // Actualizar el switch sólo después del éxito del servidor.
                         switchUsuario.checked = activoNuevo;
                         switchUsuario.dataset.activoAnterior = String(activoNuevo);
+                        actualizarBotonPermisosFila(switchUsuario, activoNuevo);
                         const statusCode =
                             Number(response?.data?.statusCode ?? response?.status ?? 200) ||
                             200;
