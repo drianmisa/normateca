@@ -130,11 +130,17 @@
             const params = new URLSearchParams(window.location.search);
             const esHistorico = params.get("historico") === "true";
             const idDocumento = esHistorico ? params.get("contenidoId") : params.get("id");
+            const versionHistorica = esHistorico ? params.get("versionId") || params.get("id") : "";
 
             if (!idDocumento) {
                 console.warn(esHistorico
                     ? "No se encontró el parámetro 'contenidoId' en la URL."
                     : "No se encontró el parámetro 'id' en la URL.");
+                return;
+            }
+
+            if (esHistorico && !versionHistorica) {
+                console.warn("No se encontró el identificador de la versión histórica en la URL.");
                 return;
             }
 
@@ -147,7 +153,7 @@
             const response = await window.apiFetch(
                 "normativas",
                 esHistorico
-                    ? `/api/v1/historico/normas/${encodeURIComponent(idDocumento)}/adjuntas`
+                    ? `/api/v1/historico/normas/${encodeURIComponent(idDocumento)}/versiones/${encodeURIComponent(versionHistorica)}`
                     : `/api/v1/inventario/detalle/${idDocumento}`
             );
 
@@ -168,7 +174,18 @@
                 ? dataResponse[0]
                 : dataResponse;
             // En el 404 conocido continuar por el renderizado normal con filas vacías.
-            const detalle = detalleRecibido || (contenidoNoEncontrado ? {} : null);
+            const detalle = esHistorico && detalleRecibido ? {
+                ...detalleRecibido,
+                id: idDocumento,
+                versionId: versionHistorica,
+                tipo: detalleRecibido.tipo || "NORMA",
+                vigencia: detalleRecibido.vigencia ?? detalleRecibido.fechaVigencia ?? "",
+                fechaModificacion: detalleRecibido.fechaModificacion ?? detalleRecibido.ultimaActualizacion ?? "",
+                documentoPrincipal: {
+                    ...detalleRecibido.documentoPrincipal,
+                    id: detalleRecibido.idDocumentoPrincipal ?? detalleRecibido.documentoPrincipal?.id ?? "",
+                },
+            } : detalleRecibido || (contenidoNoEncontrado ? {} : null);
 
             if (!detalle) {
                 if (!contenidoNoEncontrado) console.warn("No se recibió información del detalle.");
@@ -184,11 +201,13 @@
             const tipo = contenidoNoEncontrado ? "NORMA" : String(detalle.tipo || "").trim().toUpperCase();
             const esVerdadero = (valor) => [true, "true", 1, "1"].includes(valor);
             let enciclopedia = null;
-            if (tipo === "NORMA" && !esHistorico && !contenidoNoEncontrado) {
+            if (tipo === "NORMA" && !contenidoNoEncontrado) {
                 try {
                     const respuestaEnciclopedia = await window.apiFetch(
                         "normativas",
-                        `/api/v1/inventario/normas/${encodeURIComponent(detalle.id ?? idDocumento)}/enciclopedia`
+                        esHistorico
+                            ? `/api/v1/historico/normas/${encodeURIComponent(idDocumento)}/versiones/${encodeURIComponent(versionHistorica)}/enciclopedia`
+                            : `/api/v1/inventario/normas/${encodeURIComponent(detalle.id ?? idDocumento)}/enciclopedia`
                     );
                     const resultado = respuestaEnciclopedia?.data;
                     const status = Number(resultado?.errorMessageDTO?.statusCode || resultado?.statusCode || respuestaEnciclopedia?.status || 500);
@@ -227,7 +246,7 @@
             }
 
             const vistas = [];
-            const mostrarTablas = !esHistorico || contenidoNoEncontrado;
+            const mostrarTablas = !esHistorico;
             if (mostrarTablas && tipo === "NORMA") {
                 const normasAdjuntas = obtenerRecursosPorTipo({
                     ...detalle, tieneNormasAdjuntas: true, tieneFormatosAdjuntos: false,
@@ -239,21 +258,36 @@
             }
             const contenedorPrincipal = document.querySelector("#tabla-dinamica");
             prepararContenedoresLeyendas(contenedorPrincipal, mostrarLeyendas);
-            if (mostrarLeyendas) {
-                pintarTablaLeyendas(detalle, enciclopedia, esAdmin, idDocumento);
-            }
             document.getElementById("aviso-leyendas-clasificacion")?.remove();
-            // En histórico con datos conservar solo la cabecera; el 404 muestra tablas vacías.
+            if (esHistorico) {
+                document.getElementById("mensaje-sin-resultados-detalle")?.remove();
+                [contenedorPrincipal, document.getElementById("tabla-normas-adjuntas-detalle")].forEach(function (tabla) {
+                    if (tabla?.eventoBusquedaTablaDetalle) {
+                        document.removeEventListener("input", tabla.eventoBusquedaTablaDetalle);
+                        delete tabla.eventoBusquedaTablaDetalle;
+                    }
+                });
+            }
+            // Histórico conserva la cabecera y las leyendas de la versión consultada.
             Array.from(contenedorPrincipal?.children || []).forEach(function (elemento) {
                 if (elemento.id === "detalle-documento-header" || elemento.id === "detalle-inventario-regresar") return;
+                if (elemento.id === "tabla-leyendas-clasificacion" && mostrarLeyendas) {
+                    elemento.hidden = false;
+                    delete elemento.dataset.ocultoPorHistorico;
+                    return;
+                }
                 if (vistas.length === 0) {
                     if (!elemento.hidden) elemento.dataset.ocultoPorHistorico = "true";
                     elemento.hidden = true;
+                    if (esHistorico) elemento.querySelectorAll("tbody").forEach((cuerpo) => cuerpo.replaceChildren());
                 } else if (elemento.dataset.ocultoPorHistorico === "true") {
                     elemento.hidden = false;
                     delete elemento.dataset.ocultoPorHistorico;
                 }
             });
+            if (mostrarLeyendas) {
+                pintarTablaLeyendas(detalle, enciclopedia, esAdmin, idDocumento, esHistorico);
+            }
             const tablaFormatosAnterior = document.getElementById("tabla-formatos-adjuntos-norma");
             if (vistas.length <= 1) tablaFormatosAnterior?.remove();
             if (vistas.length > 1 && contenedorPrincipal && !tablaFormatosAnterior) {
@@ -1114,7 +1148,7 @@
         }
     }
 
-    function pintarTablaLeyendas(detalle, enciclopedia, esAdmin, idDocumento) {
+    function pintarTablaLeyendas(detalle, enciclopedia, esAdmin, idDocumento, esHistorico = false) {
         const principal = document.getElementById("tabla-dinamica");
         const normas = document.getElementById("tabla-normas-adjuntas-detalle");
         if (!principal || !normas) return;
@@ -1140,6 +1174,7 @@
         const filas = leyendas.map(function (leyenda) {
             const titulo = `Leyenda de clasificación ${leyenda.consecutivo ?? ""}`.trim();
             const datos = `data-contenido-id="${escaparDatoDocumento(contenidoId)}"
+                data-historico="${esHistorico}"
                 data-version-id="${escaparDatoDocumento(detalle.versionId ?? leyenda.versionContenidoId ?? "")}"
                 data-leyenda-id="${escaparDatoDocumento(leyenda.id)}"
                 data-documento-id="${escaparDatoDocumento(leyenda.idDocumento ?? "")}"
@@ -1153,7 +1188,7 @@
                 <td>${formatearFechaDetalle(leyenda.fechaClasificacion)}</td>
                 <td class="text-center">
                     <button type="button" class="btn btn-link p-0 btn-ver-leyenda-clasificacion" ${datos} title="Ver leyenda" aria-label="Ver leyenda"><i class="bi bi-eye"></i></button>
-                    ${esAdmin ? `<button type="button" class="btn btn-link p-0 btn-editar-leyenda-clasificacion ml-2" ${datos} title="Actualizar leyenda" aria-label="Actualizar leyenda"><i class="bi bi-pencil-square"></i></button>` : ""}
+                    ${esAdmin && !esHistorico ? `<button type="button" class="btn btn-link p-0 btn-editar-leyenda-clasificacion ml-2" ${datos} title="Actualizar leyenda" aria-label="Actualizar leyenda"><i class="bi bi-pencil-square"></i></button>` : ""}
                     <button type="button" class="btn btn-link p-0 btn-descargar-leyenda-clasificacion ml-2" ${datos} title="Descargar leyenda" aria-label="Descargar leyenda"><i class="bi bi-file-earmark-arrow-down"></i></button>
                 </td>`;
         });
@@ -1168,7 +1203,7 @@
         });
         aplicarEstilosDetalleTabla("#tabla-leyendas-clasificacion");
         contenedor.querySelector(".acciones-agregar-leyenda")?.remove();
-        if (esAdmin) {
+        if (esAdmin && !esHistorico) {
             const acciones = document.createElement("div");
             acciones.className = "acciones-agregar-leyenda d-flex justify-content-end mb-3";
             acciones.innerHTML = `<button type="button" class="btn btn-primary btn-agregar-leyenda-clasificacion"

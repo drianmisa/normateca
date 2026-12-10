@@ -1164,6 +1164,14 @@
             );
         });
 
+        const avisoSinResultados = document.createElement("div");
+        avisoSinResultados.id = "mensaje-sin-resultados-historico";
+        avisoSinResultados.className = "text-center py-4";
+        avisoSinResultados.setAttribute("role", "status");
+        avisoSinResultados.textContent = "No se encontraron resultados.";
+        avisoSinResultados.hidden = true;
+        contenedorPrincipal.appendChild(avisoSinResultados);
+
         if (
             window.eventoBusquedaHistoricoNormas
         ) {
@@ -1193,6 +1201,7 @@
                         .toLowerCase()
                         .trim();
 
+                let totalResultados = 0;
                 bloquesAnuales.forEach(function (
                     bloqueAnual
                 ) {
@@ -1204,12 +1213,14 @@
 
                     const tieneCoincidencias =
                         totalCoincidencias > 0;
+                    totalResultados += totalCoincidencias;
 
                     bloqueAnual.style.display =
                         tieneCoincidencias
                             ? ""
                             : "none";
                 });
+                avisoSinResultados.hidden = totalResultados > 0;
             };
 
         document.addEventListener(

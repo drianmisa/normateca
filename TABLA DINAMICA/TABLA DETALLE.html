@@ -539,6 +539,27 @@ ${config.columnas
       ocultarSeccion(contenedor);
     }
 
+    function actualizarMensajeSinResultados(texto) {
+      const principal = document.getElementById("tabla-dinamica") || contenedor;
+      const formatos = document.getElementById("tabla-formatos-adjuntos-norma");
+      const tieneResultados = [principal, formatos].some((bloque) =>
+        bloque && Array.from(bloque.querySelectorAll("tbody tr.item")).some(
+          (fila) => fila.style.display !== "none"
+        )
+      );
+      const mostrar = texto.trim() !== "" && !tieneResultados;
+      let aviso = document.getElementById("mensaje-sin-resultados-detalle");
+      if (!aviso && mostrar) {
+        aviso = document.createElement("div");
+        aviso.id = "mensaje-sin-resultados-detalle";
+        aviso.className = "text-center py-4";
+        aviso.setAttribute("role", "status");
+        aviso.textContent = "No se encontraron resultados.";
+        principal.insertAdjacentElement("afterend", aviso);
+      }
+      if (aviso) aviso.hidden = !mostrar;
+    }
+
     function renderizar() {
       const filas = Array.from(contenedor.querySelectorAll(config.filas));
 
@@ -581,7 +602,7 @@ ${config.columnas
         filaSinResultados.innerHTML = `
     <td colspan="${contenedor.querySelectorAll("thead th").length}"
         class="text-center">
-        No se encontraron resultados
+        No se encontraron resultados.
     </td>
 `;
 
@@ -593,6 +614,7 @@ ${config.columnas
           paginador.innerHTML = "";
         }
 
+        actualizarMensajeSinResultados(texto);
         return 0;
       }
 
@@ -604,6 +626,7 @@ ${config.columnas
       filtradas.slice(inicio, fin).forEach((f) => {
         f.style.display = "";
       });
+      actualizarMensajeSinResultados(texto);
 
       /*************************************/
       /* PAGINADOR */
