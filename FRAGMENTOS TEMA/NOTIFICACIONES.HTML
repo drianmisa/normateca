@@ -1,0 +1,989 @@
+<!--************************************* NOTIFICACIONES *****************************************-->
+
+<div class="modal-notificaciones">
+
+    <div class="hrd-notificaciones p-3 text-white d-flex align-items-center justify-content-between">
+
+        <h2 class="noti-h2 mb-0">
+            Notificaciones
+        </h2>
+
+        <button type="button" id="cerrar-notificaciones" class="btn-cerrar-notificaciones"
+            aria-label="Cerrar notificaciones">
+            <i class="bi bi-x-lg"></i>
+        </button>
+
+    </div>
+
+    <div class="cuerpo-notificaciones">
+
+        <ul class="lista-notificaciones" id="lista-notificaciones">
+            <li class="notificaciones-cargando">
+                Cargando notificaciones...
+            </li>
+        </ul>
+
+    </div>
+
+</div>
+
+<style>
+    /*************************************/
+    /* MODAL DE NOTIFICACIONES */
+    /*************************************/
+
+    .modal-notificaciones {
+        width: 90%;
+        max-width: 500px;
+        max-height: 80vh;
+
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+
+        background-color: #ffffff;
+        border-radius: 8px;
+        box-shadow: 0 5px 25px rgba(0, 0, 0, 0.3);
+
+        visibility: hidden;
+        opacity: 0;
+        transform: translateY(20px) scale(0.98);
+        pointer-events: none;
+        overflow: hidden;
+
+        transition:
+            opacity 0.3s ease,
+            transform 0.3s ease,
+            visibility 0.3s ease;
+
+        z-index: 1050;
+    }
+
+    .modal-notificaciones-activo {
+        visibility: visible;
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        pointer-events: auto;
+    }
+
+    /*************************************/
+    /* ENCABEZADO */
+    /*************************************/
+
+    .hrd-notificaciones {
+        background-color: #13322e;
+    }
+
+    .noti-h2 {
+        color: #ffffff;
+        font-size: 22px;
+        font-weight: 600;
+    }
+
+    .btn-cerrar-notificaciones {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        width: 36px;
+        height: 36px;
+        padding: 0;
+
+        color: #ffffff;
+        font-size: 20px;
+        background-color: transparent;
+        border: 0;
+        border-radius: 50%;
+
+        cursor: pointer;
+        transition: background-color 0.2s ease;
+    }
+
+    .btn-cerrar-notificaciones:hover {
+        background-color: rgba(255, 255, 255, 0.15);
+    }
+
+    /*************************************/
+    /* LISTA */
+    /*************************************/
+
+    .cuerpo-notificaciones {
+        background-color: #ffffff;
+    }
+
+    .lista-notificaciones {
+        max-height: 60vh;
+        margin: 0;
+        padding: 15px;
+
+        list-style: none;
+        overflow-y: auto;
+    }
+
+    /*************************************/
+    /* ELEMENTO DE NOTIFICACIÓN */
+    /*************************************/
+
+    .notificacion-item {
+        margin-bottom: 12px;
+        padding: 15px;
+
+        border: 1px solid #e1e1e1;
+        border-radius: 7px;
+
+        transition:
+            background-color 0.2s ease,
+            box-shadow 0.2s ease;
+    }
+
+    .notificacion-item:last-child {
+        margin-bottom: 0;
+    }
+
+    .notificacion-item:hover {
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+    }
+
+    /*************************************/
+    /* NOTIFICACIÓN LEÍDA */
+    /*************************************/
+
+    .notificacion-leida {
+        background-color: #ffffff;
+    }
+
+    .notificacion-leida .titulo-notificacion {
+        font-weight: 500;
+    }
+
+    /*************************************/
+    /* NOTIFICACIÓN NO LEÍDA */
+    /*************************************/
+
+    .notificacion-no-leida {
+        background-color: #eef3f2;
+    }
+
+    .notificacion-no-leida .titulo-notificacion {
+        color: #13322e;
+        font-weight: 700;
+    }
+
+    /*************************************/
+    /* PARTE SUPERIOR */
+    /*************************************/
+
+    .notificacion-superior {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 9px;
+    }
+
+    .notificacion-identificacion {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px;
+        min-width: 0;
+    }
+
+    /*************************************/
+    /* CÍRCULO DEL SEMÁFORO */
+    /*************************************/
+
+    .indicador-semaforo {
+        display: inline-block;
+        flex: 0 0 11px;
+
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+    }
+
+    .semaforo-verde {
+        background-color: #198754;
+    }
+
+    .semaforo-amarillo {
+        background-color: #ffc107;
+    }
+
+    .semaforo-rojo {
+        background-color: #d0021b;
+    }
+
+    /*************************************/
+    /* NOMBRE Y CÓDIGO */
+    /*************************************/
+
+    .titulo-notificacion {
+        margin: 0;
+
+        color: #333333;
+        font-size: 16px;
+        line-height: 1.3;
+    }
+
+    .codigo-notificacion {
+        display: inline-flex;
+        align-items: center;
+
+        padding: 2px 7px;
+
+        color: #555555;
+        font-size: 11px;
+        font-weight: 600;
+
+        background-color: #e5e5e5;
+        border-radius: 10px;
+    }
+
+    /*************************************/
+    /* ESTADO DE LECTURA */
+    /*************************************/
+
+    .estado-lectura {
+        display: inline-flex;
+        align-items: center;
+        flex-shrink: 0;
+        gap: 3px;
+
+        padding: 3px 8px;
+
+        font-size: 11px;
+        font-weight: 600;
+        border-radius: 10px;
+        white-space: nowrap;
+    }
+
+    .estado-visto {
+        color: #5f6368;
+        background-color: #eeeeee;
+    }
+
+    .estado-no-visto {
+        color: #ffffff;
+        background-color: #13322e;
+    }
+
+    /*************************************/
+    /* MENSAJE Y FECHA */
+    /*************************************/
+
+    .mensaje-notificacion {
+        margin: 0 0 10px;
+
+        color: #555555;
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    .notificacion-pie {
+        display: flex;
+        justify-content: flex-end;
+    }
+
+    .fecha-notificacion {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+
+        color: #777777;
+        font-size: 12px;
+    }
+
+    /*************************************/
+    /* RESPONSIVO */
+    /*************************************/
+
+    @media (max-width: 576px) {
+        .modal-notificaciones {
+            width: calc(100% - 20px);
+            right: 10px;
+            bottom: 10px;
+        }
+
+        .notificacion-superior {
+            flex-direction: column;
+        }
+
+        .estado-lectura {
+            align-self: flex-start;
+        }
+
+        .notificacion-pie {
+            justify-content: flex-start;
+        }
+    }
+
+
+    .badge-noti {
+        position: absolute;
+        top: -5px;
+        right: -10px;
+
+        min-width: 19px;
+        padding: 3px 5px;
+
+        color: #fff;
+        font-size: 11px;
+        border-radius: 10px;
+    }
+
+    .notificaciones-cargando,
+    .notificaciones-vacio,
+    .notificaciones-error {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+
+        min-height: 100px;
+        padding: 20px;
+
+        color: #6c757d;
+        font-size: 14px;
+        text-align: center;
+        list-style: none;
+    }
+
+    .notificaciones-error {
+        color: #d0021b;
+    }
+
+    .notificacion-item {
+        cursor: pointer;
+    }
+
+    .notificacion-no-leida {
+        background-color: #e7eeec;
+    }
+
+    .notificacion-leida {
+        background-color: #ffffff;
+    }
+</style>
+
+<script>
+    (function () {
+
+        /*************************************/
+        /* CONFIGURACIÓN */
+        /*************************************/
+
+        const RUTA_NOTIFICACIONES =
+            "/api/v1/notificaciones";
+
+        const TIEMPO_ACTUALIZACION =
+            60000;
+
+        let peticionNotificacionesEnCurso =
+            false;
+
+        /*************************************/
+        /* ESCAPAR TEXTO */
+        /*************************************/
+
+        function escaparHTML(valor) {
+            return String(valor ?? "")
+                .replaceAll("&", "&amp;")
+                .replaceAll("<", "&lt;")
+                .replaceAll(">", "&gt;")
+                .replaceAll('"', "&quot;")
+                .replaceAll("'", "&#039;");
+        }
+
+        /*************************************/
+        /* FORMATEAR FECHA */
+        /*************************************/
+
+        function formatearFechaNotificacion(fecha) {
+            if (!fecha) {
+                return "";
+            }
+
+            const fechaNotificacion =
+                new Date(fecha);
+
+            if (
+                Number.isNaN(
+                    fechaNotificacion.getTime()
+                )
+            ) {
+                return "";
+            }
+
+            return fechaNotificacion.toLocaleString(
+                "es-MX",
+                {
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit"
+                }
+            );
+        }
+
+        /*************************************/
+        /* CLASE DEL SEMÁFORO */
+        /*************************************/
+
+        function obtenerClaseSemaforo(semaforo) {
+            const valor = String(
+                semaforo || ""
+            ).toUpperCase();
+
+            if (valor === "ROJO") {
+                return "semaforo-rojo";
+            }
+
+            if (valor === "AMARILLO") {
+                return "semaforo-amarillo";
+            }
+
+            return "semaforo-verde";
+        }
+
+        /*************************************/
+        /* VALIDAR ESTADO DE LECTURA */
+        /*************************************/
+
+        function esNotificacionLeida(valor) {
+            const valorNormalizado = String(
+                valor ?? ""
+            ).trim().toLowerCase();
+
+            return (
+                valor === true ||
+                valor === 1 ||
+                valorNormalizado === "true" ||
+                valorNormalizado === "1"
+            );
+        }
+
+        function esNotificacionNoLeida(valor) {
+            const valorNormalizado = String(
+                valor ?? ""
+            ).trim().toLowerCase();
+
+            return (
+                valor === false ||
+                valor === 0 ||
+                valorNormalizado === "false" ||
+                valorNormalizado === "0"
+            );
+        }
+
+        /*************************************/
+        /* ACTUALIZAR CONTADOR */
+        /*************************************/
+
+        function actualizarContadorNotificaciones(
+            notificaciones
+        ) {
+            /*
+             * Compatible con el badge anterior y con el
+             * badge actual ubicado dentro de #noti-camp.
+             */
+            const badges = document.querySelectorAll(
+                "#cantidad-notificaciones, #noti-camp .badge-noti"
+            );
+
+            if (!badges.length) {
+                return;
+            }
+
+            /*
+             * Solamente cuenta las notificaciones
+             * que todavía no han sido leídas.
+             */
+            const cantidadNoLeidas =
+                notificaciones.filter(
+                    (notificacion) =>
+                        esNotificacionNoLeida(
+                            notificacion?.leido
+                        )
+                ).length;
+
+            badges.forEach((badge) => {
+                badge.textContent =
+                    String(cantidadNoLeidas);
+
+                /*
+                 * Oculta el badge cuando no existen
+                 * notificaciones pendientes.
+                 */
+                badge.classList.toggle(
+                    "d-none",
+                    cantidadNoLeidas === 0
+                );
+
+                badge.setAttribute(
+                    "aria-label",
+                    `${cantidadNoLeidas} notificaciones no leídas`
+                );
+            });
+        }
+
+        /*************************************/
+        /* CREAR BLOQUE DE NOTIFICACIÓN */
+        /*************************************/
+
+        function crearNotificacion(
+            notificacion
+        ) {
+            const id =
+                notificacion?.id ?? "";
+
+            const codigo =
+                notificacion?.externalReferenceCode ||
+                "Sin código";
+
+            const nombre =
+                notificacion?.nombre ||
+                "Notificación";
+
+            const mensaje =
+                notificacion?.mensaje || "";
+
+            const semaforo = String(
+                notificacion?.semaforo || "VERDE"
+            ).toUpperCase();
+
+            const leido =
+                esNotificacionLeida(
+                    notificacion?.leido
+                );
+
+            const fechaOriginal =
+                notificacion?.fechaCreacion || "";
+
+            const fecha =
+                formatearFechaNotificacion(
+                    fechaOriginal
+                );
+
+            const claseSemaforo =
+                obtenerClaseSemaforo(semaforo);
+
+            const claseLectura = leido
+                ? "notificacion-leida"
+                : "notificacion-no-leida";
+
+            const claseEstado = leido
+                ? "estado-visto"
+                : "estado-no-visto";
+
+            const textoEstado = leido
+                ? "Visto"
+                : "No visto";
+
+            const iconoVisto = leido
+                ? '<i class="bi bi-check2"></i>'
+                : "";
+
+            return `
+    <li
+      id="notificacion-${escaparHTML(id)}"
+      class="notificacion-item ${claseLectura}"
+      data-notificacion-id="${escaparHTML(id)}"
+      data-external-reference-code="${escaparHTML(codigo)}"
+      data-nombre="${escaparHTML(nombre)}"
+      data-mensaje="${escaparHTML(mensaje)}"
+      data-semaforo="${escaparHTML(semaforo)}"
+      data-leido="${leido}"
+      data-fecha-creacion="${escaparHTML(fechaOriginal)}"
+    >
+      <div class="notificacion-superior">
+
+        <div class="notificacion-identificacion">
+
+          <span
+            class="indicador-semaforo ${claseSemaforo}"
+            title="Semáforo ${escaparHTML(
+                semaforo.toLowerCase()
+            )}"
+            aria-label="Semáforo ${escaparHTML(
+                semaforo.toLowerCase()
+            )}"
+          ></span>
+
+          <h4 class="titulo-notificacion">
+            ${escaparHTML(nombre)}
+          </h4>
+
+        
+
+        </div>
+
+        <span class="estado-lectura ${claseEstado}">
+          ${iconoVisto}
+          ${textoEstado}
+        </span>
+
+      </div>
+
+      <p class="mensaje-notificacion">
+        ${escaparHTML(mensaje)}
+      </p>
+
+    </li>
+  `;
+        }
+
+        /*************************************/
+        /* PINTAR NOTIFICACIONES */
+        /*************************************/
+
+        function pintarNotificaciones(
+            notificaciones
+        ) {
+            const lista = document.getElementById(
+                "lista-notificaciones"
+            );
+
+            if (!lista) {
+                actualizarContadorNotificaciones(
+                    notificaciones
+                );
+
+                return;
+            }
+
+            if (
+                !Array.isArray(notificaciones) ||
+                notificaciones.length === 0
+            ) {
+                lista.innerHTML = `
+      <li class="notificaciones-vacio">
+        <i class="bi bi-bell-slash"></i>
+
+        <span>
+          No hay notificaciones disponibles.
+        </span>
+      </li>
+    `;
+
+                actualizarContadorNotificaciones([]);
+
+                return;
+            }
+
+            lista.innerHTML = notificaciones
+                .map(crearNotificacion)
+                .join("");
+
+            actualizarContadorNotificaciones(
+                notificaciones
+            );
+        }
+
+        /*************************************/
+        /* MOSTRAR ERROR */
+        /*************************************/
+
+        function mostrarErrorNotificaciones() {
+            const lista = document.getElementById(
+                "lista-notificaciones"
+            );
+
+            if (!lista) {
+                return;
+            }
+
+            /*
+             * Si ya existen notificaciones pintadas,
+             * se conservan para no vaciar el modal por
+             * un error temporal.
+             */
+            const tieneNotificaciones =
+                lista.querySelector(
+                    ".notificacion-item"
+                );
+
+            if (tieneNotificaciones) {
+                return;
+            }
+
+            lista.innerHTML = `
+    <li class="notificaciones-error">
+      <i class="bi bi-exclamation-triangle"></i>
+
+      <span>
+        No fue posible cargar las notificaciones.
+      </span>
+    </li>
+  `;
+        }
+
+        /*************************************/
+        /* OBTENER NOTIFICACIONES */
+        /*************************************/
+
+        async function obtenerNotificaciones() {
+
+            /*
+             * Evita enviar otra petición si todavía
+             * hay una consulta en proceso.
+             */
+            if (peticionNotificacionesEnCurso) {
+                return;
+            }
+
+            peticionNotificacionesEnCurso = true;
+
+            const lista = document.getElementById(
+                "lista-notificaciones"
+            );
+
+            try {
+                /*
+                 * El loader sólo se muestra cuando todavía
+                 * no existen notificaciones pintadas.
+                 *
+                 * Durante las actualizaciones automáticas
+                 * no se reemplaza el contenido por el loader.
+                 */
+                const tieneNotificaciones =
+                    lista?.querySelector(
+                        ".notificacion-item"
+                    );
+
+                if (
+                    lista &&
+                    !tieneNotificaciones
+                ) {
+                    lista.innerHTML = `
+        <li class="notificaciones-cargando">
+
+          <span
+            class="spinner-border spinner-border-sm"
+            role="status"
+            aria-hidden="true"
+          ></span>
+
+          <span>
+            Cargando notificaciones...
+          </span>
+
+        </li>
+      `;
+                }
+
+                /*
+                 * No se genera un transaction ID nuevo.
+                 * No se registra bitácora.
+                 *
+                 * apiFetch utiliza la configuración y los
+                 * headers globales existentes del proyecto.
+                 */
+                const response =
+                    await window.apiFetch(
+                        "normativas",
+                        RUTA_NOTIFICACIONES
+                    );
+
+                const dataResponse =
+                    response?.data?.dataResponse;
+
+                const notificaciones =
+                    Array.isArray(dataResponse)
+                        ? dataResponse
+                        : [];
+
+                pintarNotificaciones(
+                    notificaciones
+                );
+
+            } catch (error) {
+                console.error(
+                    "Error al obtener las notificaciones:",
+                    error
+                );
+
+                mostrarErrorNotificaciones();
+
+            } finally {
+                peticionNotificacionesEnCurso =
+                    false;
+            }
+        }
+
+        /*************************************/
+        /* ABRIR MODAL */
+        /*************************************/
+
+        async function abrirNotificaciones() {
+            const contenedorModal =
+                document.querySelector(
+                    ".modal-notificaciones"
+                );
+
+            if (!contenedorModal) {
+                return;
+            }
+
+            contenedorModal.classList.add(
+                "modal-notificaciones-activo"
+            );
+
+            /*
+             * Actualiza las notificaciones cada vez
+             * que el usuario abre el modal.
+             */
+            await obtenerNotificaciones();
+        }
+
+        /*************************************/
+        /* CERRAR MODAL */
+        /*************************************/
+
+        function cerrarNotificaciones() {
+            const contenedorModal =
+                document.querySelector(
+                    ".modal-notificaciones"
+                );
+
+            if (!contenedorModal) {
+                return;
+            }
+
+            contenedorModal.classList.remove(
+                "modal-notificaciones-activo"
+            );
+        }
+
+        /*************************************/
+        /* REGISTRAR EVENTOS */
+        /*************************************/
+
+        if (
+            document.documentElement.dataset
+                .notificacionesListener !== "true"
+        ) {
+            document.addEventListener(
+                "click",
+                function (event) {
+
+                    /*************************************/
+                    /* ABRIR */
+                    /*************************************/
+
+                    const btnNotificacion =
+                        event.target.closest(
+                            "#noti-camp"
+                        );
+
+                    if (btnNotificacion) {
+                        event.preventDefault();
+                        event.stopPropagation();
+
+                        abrirNotificaciones();
+
+                        return;
+                    }
+
+                    /*************************************/
+                    /* CERRAR */
+                    /*************************************/
+
+                    const btnCerrar =
+                        event.target.closest(
+                            "#cerrar-notificaciones"
+                        );
+
+                    if (btnCerrar) {
+                        event.preventDefault();
+                        event.stopPropagation();
+
+                        cerrarNotificaciones();
+                    }
+                }
+            );
+
+            document.documentElement.dataset
+                .notificacionesListener = "true";
+        }
+
+        /*************************************/
+        /* ACTUALIZACIÓN AUTOMÁTICA */
+        /*************************************/
+
+        function iniciarActualizacionAutomaticaNotificaciones() {
+
+            /*
+             * Elimina cualquier intervalo anterior.
+             * Esto evita duplicar las consultas si
+             * Liferay vuelve a ejecutar el script.
+             */
+            if (
+                window.intervaloNotificaciones
+            ) {
+                clearInterval(
+                    window.intervaloNotificaciones
+                );
+            }
+
+            /*
+             * Realiza la primera consulta inmediatamente.
+             */
+            obtenerNotificaciones();
+
+            /*
+             * Después realiza una consulta automática
+             * cada 60 segundos.
+             */
+            window.intervaloNotificaciones =
+                setInterval(
+                    function () {
+                        obtenerNotificaciones();
+                    },
+                    TIEMPO_ACTUALIZACION
+                );
+        }
+
+        /*************************************/
+        /* FUNCIONES GLOBALES */
+        /*************************************/
+
+        /*
+         * Disponible para volver a consultar después
+         * de marcar una notificación como leída.
+         */
+        window.obtenerNotificaciones =
+            obtenerNotificaciones;
+
+        /*
+         * Disponible por si otro módulo necesita
+         * abrir o cerrar el modal.
+         */
+        window.abrirNotificaciones =
+            abrirNotificaciones;
+
+        window.cerrarNotificaciones =
+            cerrarNotificaciones;
+
+        /*************************************/
+        /* INICIAR */
+        /*************************************/
+
+        /*
+         * Espera a que el HTML esté disponible antes
+         * de realizar la primera consulta. De esta forma
+         * la campana ya existe cuando se actualiza el badge.
+         */
+        if (document.readyState === "loading") {
+            document.addEventListener(
+                "DOMContentLoaded",
+                iniciarActualizacionAutomaticaNotificaciones,
+                { once: true }
+            );
+        } else {
+            iniciarActualizacionAutomaticaNotificaciones();
+        }
+
+    })();
+</script>

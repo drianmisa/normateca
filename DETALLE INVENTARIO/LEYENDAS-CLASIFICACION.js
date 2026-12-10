@@ -28,7 +28,7 @@
     async function registrar(accion, datos, status, mensaje) {
         try {
             await window.bitacoraService?.operationLog(
-                "GET", "Inventario", accion,
+                "GET", esVerdadero(datos.historico) ? "Histórico" : "Inventario", accion,
                 `${accion}: "${datos.titulo}" de la norma "${datos.tituloNorma || datos.codigo || ""}".`,
                 Number(status || 500), mensaje || ""
             );
@@ -48,6 +48,10 @@
             if (!datos.contenidoId || !datos.leyendaId) {
                 throw new Error("No se encontraron los identificadores de la norma y de la leyenda.");
             }
+            const esHistorico = esVerdadero(datos.historico);
+            if (esHistorico && !datos.versionId) {
+                throw new Error("No se encontró el identificador de la versión histórica de la leyenda.");
+            }
             const permisos = await obtenerPermisos(datos);
             if (!permisos.puedeVer || (descargar && !permisos.puedeDescargar)) {
                 const error = new Error(descargar
@@ -63,7 +67,9 @@
             await window.tokenizerTransactionId();
             const response = await window.apiFetch(
                 "normativas",
-                `/api/v1/inventario/normas/${encodeURIComponent(datos.contenidoId)}/leyendas/${encodeURIComponent(datos.leyendaId)}/url-descarga`
+                esHistorico
+                    ? `/api/v1/historico/normas/${encodeURIComponent(datos.contenidoId)}/versiones/${encodeURIComponent(datos.versionId)}/leyendas/${encodeURIComponent(datos.leyendaId)}/url-descarga`
+                    : `/api/v1/inventario/normas/${encodeURIComponent(datos.contenidoId)}/leyendas/${encodeURIComponent(datos.leyendaId)}/url-descarga`
             );
             const resultado = response?.data;
             const status = Number(resultado?.errorMessageDTO?.statusCode || resultado?.statusCode || response?.status || 500);

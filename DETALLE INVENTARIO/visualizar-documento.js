@@ -358,7 +358,7 @@ async function abrirVistaPreviaInventario(boton) {
 
         const requiereValidarPermisos =
             !esAdministrador &&
-            esNorma &&
+            (esNorma || esHistorico) &&
             esClasificacionProtegidaInventario(clasificacion);
 
         let permisoDocumento = null;
@@ -404,10 +404,24 @@ async function abrirVistaPreviaInventario(boton) {
         /*************************************/
         /* CONSULTAR URL */
         /*************************************/
-        const response = await window.apiFetch(
-            "normativas",
-            `/api/v1/inventario/${idArchivo}/url-descarga`
-        );
+        let response;
+        if (esHistorico && esDocumento) {
+            const rutaFormato = String(datosBoton.ruta || "").trim();
+            if (!rutaFormato) throw new Error("El formato histórico no tiene una ruta de archivo disponible.");
+            const urlFormato = new URL(rutaFormato, window.apiConfig?.normativas || window.location.origin);
+            if (!["http:", "https:"].includes(urlFormato.protocol)) throw new Error("La URL del formato histórico no es válida.");
+            response = { ok: true, status: 200, data: { statusCode: 200, message: "Se obtuvo la ruta del formato histórico.", dataResponse: urlFormato.href } };
+        } else {
+            if (esHistorico && (!idContenido || !versionId)) {
+                throw new Error("No se encontraron los identificadores de contenido y versión históricos.");
+            }
+            response = await window.apiFetch(
+                "normativas",
+                esHistorico
+                    ? `/api/v1/historico/normas/${encodeURIComponent(idContenido)}/versiones/${encodeURIComponent(versionId)}/url-descarga`
+                    : `/api/v1/inventario/${idArchivo}/url-descarga`
+            );
+        }
 
         const result = response?.data || {};
 
@@ -618,16 +632,16 @@ async function abrirVistaPreviaInventario(boton) {
 
             mostrarDescargar: puedeDescargarDocumento,
 
-            mostrarActualizar: esAdministrador && esDocumento &&
+            mostrarActualizar: esAdministrador && !esHistorico && esDocumento &&
                 !esFormatoAdjuntoNorma && datosBoton.mostrarActualizar !== "false",
 
-            mostrarEliminar: esAdministrador && esDocumento,
+            mostrarEliminar: esAdministrador && !esHistorico && esDocumento,
 
             mostrarAgregarFormato: false,
 
             mostrarActualizarNorma: false,
 
-            mostrarBoton: esNorma,
+            mostrarBoton: esNorma && !esHistorico,
 
             mostrarPdf: true,
 

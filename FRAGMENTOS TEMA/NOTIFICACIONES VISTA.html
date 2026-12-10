@@ -1,0 +1,390 @@
+<style>
+  .notificacion-procesando {
+    opacity: 0.65;
+    pointer-events: none;
+    cursor: wait;
+  }
+</style>
+
+<script>
+  (function () {
+    /*************************************/
+    /* CONFIGURACIÓN */
+    /*************************************/
+
+    const SERVICIO_NOTIFICACIONES = "normativas";
+
+    const RUTA_NOTIFICACIONES = "/api/v1/notificaciones";
+
+    /*************************************/
+    /* REGISTRAR BITÁCORA */
+    /*************************************/
+
+    async function registrarBitacoraNotificacion(
+      notificacionId,
+      statusCode,
+      mensaje,
+      operacionExitosa,
+      nuevoEstadoLeido,
+    ) {
+      if (!window.bitacoraService?.operationLog) {
+        return;
+      }
+
+      const estadoTexto = nuevoEstadoLeido ? "LEÍDA" : "NO LEÍDA";
+
+      const detalle = operacionExitosa
+        ? `SE MARCA COMO ${estadoTexto} LA NOTIFICACIÓN ${notificacionId}`
+        : `NO FUE POSIBLE MARCAR COMO ${estadoTexto} LA NOTIFICACIÓN ${notificacionId}`;
+
+      try {
+        await window.bitacoraService.operationLog(
+          "PATCH",
+          "ACTUALIZAR",
+          `MARCAR NOTIFICACIÓN COMO ${estadoTexto}`,
+          detalle,
+          statusCode,
+          JSON.stringify(
+            mensaje ||
+              (operacionExitosa
+                ? `Notificación marcada como ${estadoTexto.toLowerCase()}`
+                : "Error al actualizar la notificación"),
+          ),
+        );
+      } catch (errorBitacora) {
+        console.error(
+          "Error al registrar la bitácora de notificaciones:",
+          errorBitacora,
+        );
+      }
+    }
+
+    /*************************************/
+    /* ACTUALIZAR CONTADOR */
+    /*************************************/
+
+    function actualizarContadorNotificaciones() {
+      const badges = document.querySelectorAll(
+        "#cantidad-notificaciones, #noti-camp .badge-noti",
+      );
+
+      if (!badges.length) {
+        return;
+      }
+
+      /*
+       * Se cuenta directamente el estado real de los
+       * elementos renderizados. Así el contador no depende
+       * de un valor anterior que pueda estar desactualizado.
+       */
+      const notificaciones = document.querySelectorAll(".notificacion-item");
+
+      const cantidadNoLeidas = Array.from(notificaciones).filter(
+        (notificacion) => {
+          const valorLeido = String(notificacion.dataset.leido ?? "")
+            .trim()
+            .toLowerCase();
+
+          /*
+           * Se soportan los valores usados comúnmente por el
+           * servicio o por el HTML: true/false y 1/0.
+           */
+          if (valorLeido === "true" || valorLeido === "1") {
+            return false;
+          }
+
+          if (valorLeido === "false" || valorLeido === "0") {
+            return true;
+          }
+
+          /*
+           * Compatibilidad si alguna notificación todavía no
+           * tiene data-leido, pero sí conserva sus clases.
+           */
+          return (
+            notificacion.classList.contains("notificacion-no-leida") ||
+            !notificacion.classList.contains("notificacion-leida")
+          );
+        },
+      ).length;
+
+      /*
+       * Se actualizan todos los badges por si Liferay dejó
+       * temporalmente más de una instancia del fragmento.
+       */
+      badges.forEach((badge) => {
+        badge.textContent = String(cantidadNoLeidas);
+
+        badge.classList.toggle("d-none", cantidadNoLeidas === 0);
+
+        badge.setAttribute(
+          "aria-label",
+          `${cantidadNoLeidas} notificaciones no leídas`,
+        );
+      });
+    }
+
+    /*************************************/
+    /* ACTUALIZAR DISEÑO */
+    /*************************************/
+
+    function pintarNotificacionComoVista(
+      elementoNotificacion,
+      nuevoEstadoLeido,
+    ) {
+      if (!elementoNotificacion) {
+        return;
+      }
+
+      elementoNotificacion.dataset.leido = String(nuevoEstadoLeido);
+
+      elementoNotificacion.classList.toggle(
+        "notificacion-no-leida",
+        !nuevoEstadoLeido,
+      );
+
+      elementoNotificacion.classList.toggle(
+        "notificacion-leida",
+        nuevoEstadoLeido,
+      );
+
+      const estadoLectura =
+        elementoNotificacion.querySelector(".estado-lectura");
+
+      if (estadoLectura) {
+        estadoLectura.classList.toggle("estado-no-visto", !nuevoEstadoLeido);
+
+        estadoLectura.classList.toggle("estado-visto", nuevoEstadoLeido);
+
+        estadoLectura.innerHTML = nuevoEstadoLeido
+          ? `
+            <i class="bi bi-check2"></i>
+            Visto
+          `
+          : `
+            <i class="bi bi-circle"></i>
+            No visto
+          `;
+      }
+
+      /*
+       * Recalcular el total después de cambiar el estado
+       * del elemento, en lugar de restar sobre el badge.
+       */
+      actualizarContadorNotificaciones();
+    }
+
+    /*************************************/
+    /* ALTERNAR ESTADO DE NOTIFICACIÓN */
+    /*************************************/
+
+    async function marcarNotificacionComoVista(
+      notificacionId,
+      elementoNotificacion,
+    ) {
+      if (
+        notificacionId === undefined ||
+        notificacionId === null ||
+        String(notificacionId).trim() === ""
+      ) {
+        console.warn("No se encontró el identificador de la notificación.");
+
+        return;
+      }
+
+      const valorLeido = String(elementoNotificacion?.dataset.leido ?? "")
+        .trim()
+        .toLowerCase();
+
+      const estaLeida = valorLeido === "true" || valorLeido === "1";
+
+      const nuevoEstadoLeido = !estaLeida;
+
+      if (elementoNotificacion?.dataset.actualizandoLeido === "true") {
+        return;
+      }
+
+      if (elementoNotificacion) {
+        elementoNotificacion.dataset.actualizandoLeido = "true";
+
+        elementoNotificacion.classList.add("notificacion-procesando");
+      }
+
+      try {
+        /*************************************/
+        /* IDENTIFICADOR FUNCIONAL */
+        /*************************************/
+
+        sessionStorage.setItem("functional-id", "ACTUALIZAR NOTIFICACION");
+
+        /*************************************/
+        /* TOKEN DE TRANSACCIÓN */
+        /*************************************/
+
+        if (typeof window.tokenizerTransactionId !== "function") {
+          throw new Error("tokenizerTransactionId no está disponible.");
+        }
+
+        await window.tokenizerTransactionId();
+
+        /*************************************/
+        /* DATA */
+        /*************************************/
+
+        const dataEnviar = {
+          leido: nuevoEstadoLeido,
+        };
+
+        const rutaPatch = `${RUTA_NOTIFICACIONES}/${encodeURIComponent(
+          String(notificacionId).trim(),
+        )}`;
+
+        /*************************************/
+        /* PATCH */
+        /*************************************/
+
+        const response = await window.apiFetch(
+          SERVICIO_NOTIFICACIONES,
+          rutaPatch,
+          "PATCH",
+          dataEnviar,
+        );
+
+        /*
+         * apiFetch devuelve el error dentro de la respuesta
+         * en lugar de lanzar una excepción. Por eso se debe
+         * validar explícitamente la propiedad ok.
+         */
+        if (!response?.ok) {
+          const errorPeticion = new Error(
+            response?.data?.message ||
+              response?.data?.errorMessageDTO?.message ||
+              `No fue posible marcar la notificación como ${
+                nuevoEstadoLeido ? "leída" : "no leída"
+              }`,
+          );
+
+          errorPeticion.status = response?.status || 500;
+
+          errorPeticion.data = response?.data;
+
+          throw errorPeticion;
+        }
+
+        /*************************************/
+        /* ACTUALIZAR DISEÑO */
+        /*************************************/
+
+        pintarNotificacionComoVista(elementoNotificacion, nuevoEstadoLeido);
+
+        /*************************************/
+        /* BITÁCORA EXITOSA */
+        /*************************************/
+
+        await registrarBitacoraNotificacion(
+          notificacionId,
+          response?.data?.statusCode ?? 200,
+          response?.data?.message ||
+            `Notificación marcada como ${
+              nuevoEstadoLeido ? "leída" : "no leída"
+            }`,
+          true,
+          nuevoEstadoLeido,
+        );
+
+        return response?.data;
+      } catch (error) {
+        console.error(
+          `Error al marcar la notificación como ${
+            nuevoEstadoLeido ? "leída" : "no leída"
+          }:`,
+          error,
+        );
+
+        /*************************************/
+        /* BITÁCORA DE ERROR */
+        /*************************************/
+
+        const statusCode =
+          error?.status ||
+          error?.response?.status ||
+          error?.data?.statusCode ||
+          500;
+
+        const mensajeError =
+          error?.response?.data?.message ||
+          error?.data?.message ||
+          error?.message ||
+          "Error al actualizar la notificación";
+
+        await registrarBitacoraNotificacion(
+          notificacionId,
+          statusCode,
+          mensajeError,
+          false,
+          nuevoEstadoLeido,
+        );
+      } finally {
+        if (elementoNotificacion) {
+          delete elementoNotificacion.dataset.actualizandoLeido;
+
+          elementoNotificacion.classList.remove("notificacion-procesando");
+        }
+      }
+    }
+
+    /*************************************/
+    /* EVENTO DE NOTIFICACIÓN */
+    /*************************************/
+
+    if (typeof window.eventoNotificacionVista === "function") {
+      /*
+       * Se intenta retirar tanto la versión anterior en
+       * burbuja como la versión actual en captura.
+       */
+      document.removeEventListener(
+        "click",
+        window.eventoNotificacionVista,
+        false,
+      );
+
+      document.removeEventListener(
+        "click",
+        window.eventoNotificacionVista,
+        true,
+      );
+    }
+
+    window.eventoNotificacionVista = async function (event) {
+      const objetivoClick =
+        event.target instanceof Element
+          ? event.target
+          : event.target?.parentElement;
+
+      const elementoNotificacion = objetivoClick?.closest(".notificacion-item");
+
+      if (!elementoNotificacion) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      const notificacionId = elementoNotificacion.dataset.notificacionId;
+
+      await marcarNotificacionComoVista(notificacionId, elementoNotificacion);
+    };
+
+    document.addEventListener("click", window.eventoNotificacionVista, true);
+
+    /*************************************/
+    /* EXPONER MÉTODOS */
+    /*************************************/
+
+    window.marcarNotificacionComoVista = marcarNotificacionComoVista;
+
+    window.alternarEstadoNotificacion = marcarNotificacionComoVista;
+
+    window.actualizarContadorNotificaciones = actualizarContadorNotificaciones;
+  })();
+</script>

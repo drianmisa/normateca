@@ -118,6 +118,9 @@ async function descargarArchivoInventario(boton) {
         boton?.dataset?.tipoRegistro || boton?.dataset?.tipo || ""
     ).trim().toUpperCase();
     const esDocumento = tipoRegistro === "DOCUMENTO" || tipoRegistro === "DOCUMENTOS";
+    const esHistorico = new URLSearchParams(window.location.search).get("historico") === "true";
+    const idContenido = boton?.dataset?.contenidoId || boton?.dataset?.id || "";
+    const versionId = boton?.dataset?.versionId || "";
     const nombreBitacora = esDocumento
         ? boton?.dataset?.nombreArchivo || boton?.dataset?.nombre ||
             boton?.dataset?.titulo || "Sin título"
@@ -149,6 +152,22 @@ async function descargarArchivoInventario(boton) {
     }
 
     try {
+        if (esHistorico) {
+            const esAdmin = typeof window.usuarioEsAdminNormateca === "function"
+                ? await window.usuarioEsAdminNormateca()
+                : [2, 3].includes(Number(window.obtenerRolNORMATECA?.()?.permisos));
+            const protegida = ["restringida", "restringido", "confidencial"].includes(
+                String(boton?.dataset?.clasificacion || "").trim().toLowerCase()
+            );
+            if (!esAdmin && protegida) {
+                const permiso = await window.obtenerPermisoDocumentoNormateca?.(idContenido);
+                if (![true, "true", 1, "1"].includes(permiso?.descargarPdf)) {
+                    const error = new Error("No tiene permiso para descargar este documento histórico.");
+                    error.statusCode = 403;
+                    throw error;
+                }
+            }
+        }
         /*************************************/
         /* CONFIGURAR TRANSACCIÓN */
         /*************************************/
@@ -165,10 +184,24 @@ async function descargarArchivoInventario(boton) {
         /*************************************/
         /* CONSULTAR URL DE DESCARGA */
         /*************************************/
-        const response = await window.apiFetch(
-            "normativas",
-            `/api/v1/inventario/${idArchivo}/url-descarga`
-        );
+        let response;
+        if (esHistorico && esDocumento) {
+            const rutaFormato = String(boton?.dataset?.ruta || "").trim();
+            if (!rutaFormato) throw new Error("El formato histórico no tiene una ruta de archivo disponible.");
+            const urlFormato = new URL(rutaFormato, window.apiConfig?.normativas || window.location.origin);
+            if (!["http:", "https:"].includes(urlFormato.protocol)) throw new Error("La URL del formato histórico no es válida.");
+            response = { ok: true, status: 200, data: { statusCode: 200, message: "Se obtuvo la ruta del formato histórico.", dataResponse: urlFormato.href } };
+        } else {
+            if (esHistorico && (!idContenido || !versionId)) {
+                throw new Error("No se encontraron los identificadores de contenido y versión históricos.");
+            }
+            response = await window.apiFetch(
+                "normativas",
+                esHistorico
+                    ? `/api/v1/historico/normas/${encodeURIComponent(idContenido)}/versiones/${encodeURIComponent(versionId)}/url-descarga`
+                    : `/api/v1/inventario/${idArchivo}/url-descarga`
+            );
+        }
 
         const result = response?.data || {};
 

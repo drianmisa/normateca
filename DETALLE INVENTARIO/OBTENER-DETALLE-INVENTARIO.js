@@ -237,8 +237,39 @@
                 (Array.isArray(detalle.formatosAdjuntos) && detalle.formatosAdjuntos.length > 0);
             const cargarFormatosNorma = tipo === "NORMA" && tieneFormatos && !esHistorico;
             const puedeEliminarFormatoNorma = esAdmin && !esHistorico;
-            let recursosFormatos = [];
+            let recursosFormatos = esHistorico
+                ? obtenerRecursosPorTipo({ tieneFormatosAdjuntos: true, formatosAdjuntos: detalle.formatosAdjuntos })
+                : [];
             let errorFormatos = "";
+            let normasHistoricas = [];
+            if (esHistorico && tipo === "NORMA" && !contenidoNoEncontrado) {
+                try {
+                    const respuestaAdjuntas = await window.apiFetch(
+                        "normativas",
+                        `/api/v1/historico/normas/${encodeURIComponent(idDocumento)}/adjuntas`
+                    );
+                    const resultado = respuestaAdjuntas?.data;
+                    const status = Number(resultado?.errorMessageDTO?.statusCode || resultado?.statusCode || respuestaAdjuntas?.status || 500);
+                    if (!respuestaAdjuntas || respuestaAdjuntas.ok === false || status >= 400 || !Array.isArray(resultado?.dataResponse)) {
+                        throw new Error(resultado?.errorMessageDTO?.message || resultado?.message || "No fue posible consultar las normas adjuntas históricas.");
+                    }
+                    normasHistoricas = resultado.dataResponse.map(function (norma) {
+                        return {
+                            ...norma,
+                            id: norma.id ?? norma.contenidoId,
+                            tipo: "NORMA_ADJUNTA",
+                            vigencia: norma.vigencia ?? norma.fechaVigencia ?? "",
+                            fechaModificacion: norma.fechaModificacion ?? norma.ultimaActualizacion ?? "",
+                            documentoPrincipal: {
+                                ...norma.documentoPrincipal,
+                                id: norma.documentoPrincipal?.id ?? norma.idDocumentoPrincipal ?? "",
+                            },
+                        };
+                    });
+                } catch (error) {
+                    console.error("[Detalle inventario] Consulta de adjuntas históricas:", error);
+                }
+            }
 
             if (typeof window.crearTablaDinamica !== "function") {
                 console.error("crearTablaDinamica no existe");
@@ -246,10 +277,11 @@
             }
 
             const vistas = [];
-            const mostrarTablas = !esHistorico;
+            const mostrarTablas = !esHistorico || !contenidoNoEncontrado;
             if (mostrarTablas && tipo === "NORMA") {
                 const normasAdjuntas = obtenerRecursosPorTipo({
                     ...detalle, tieneNormasAdjuntas: true, tieneFormatosAdjuntos: false,
+                    ...(esHistorico ? { normasAdjuntas: normasHistoricas } : {}),
                 });
                 vistas.push({ formatos: false, recursos: normasAdjuntas });
                 vistas.push({ formatos: true, recursos: recursosFormatos });
@@ -268,7 +300,7 @@
                     }
                 });
             }
-            // Histórico conserva la cabecera y las leyendas de la versión consultada.
+            // La ficha histórica aporta cabecera y formatos; las hijas se consultan por contenido padre.
             Array.from(contenedorPrincipal?.children || []).forEach(function (elemento) {
                 if (elemento.id === "detalle-documento-header" || elemento.id === "detalle-inventario-regresar") return;
                 if (elemento.id === "tabla-leyendas-clasificacion" && mostrarLeyendas) {
@@ -397,6 +429,9 @@
                 }
 
                 function documentosUsoNorma(fila) {
+                    const enlaceDetalle = esHistorico
+                        ? `/web/normateca/detalle-inventario?id=${encodeURIComponent(fila.versionId ?? "")}&contenidoId=${encodeURIComponent(fila.id ?? "")}&historico=true`
+                        : `/web/normateca/detalle-inventario?id=${encodeURIComponent(fila.id ?? "")}`;
                     const idDocumentoPrincipal =
                         fila.documentoPrincipal?.id ?? fila.idArchivo ?? "";
 
@@ -412,7 +447,7 @@
                         return `
                       <a
                         title="Ver adjuntos"
-                        href="/web/normateca/detalle-inventario?id=${fila.id}"
+                        href="${enlaceDetalle}"
                       >
                         <i class="bi bi-folder-fill"></i>
                       </a>
@@ -435,7 +470,7 @@
                         return `
                       <a
                         title="Ver formatos"
-                        href="/web/normateca/detalle-inventario?id=${encodeURIComponent(fila.id ?? "")}"
+                        href="${enlaceDetalle}"
                       >
                         <i class="bi bi-paperclip"></i>
                       </a>
@@ -489,7 +524,7 @@
                       data-mostrar-actualizar="false"
                       data-mostrar-eliminar="false"
                       data-mostrar-agregar-formato="false"
-                      data-mostrar-actualizar-norma="${esAdmin}"
+                      data-mostrar-actualizar-norma="${esAdmin && !esHistorico}"
                       title="Ver documento"
                       aria-label="Ver documento"
                     >
@@ -559,7 +594,7 @@
                       data-mostrar-actualizar="false"
                       data-mostrar-eliminar="false"
                       data-mostrar-agregar-formato="false"
-                      data-mostrar-actualizar-norma="${esAdmin}"
+                      data-mostrar-actualizar-norma="${esAdmin && !esHistorico}"
                       title="Ver documento"
                       aria-label="Ver documento"
                     >
@@ -837,7 +872,7 @@
                           data-mostrar-actualizar="false"
                           data-mostrar-eliminar="false"
                           data-mostrar-agregar-formato="false"
-                          data-mostrar-actualizar-norma="${esAdmin}"
+                          data-mostrar-actualizar-norma="${esAdmin && !esHistorico}"
                           title="Ver"
                           aria-label="Ver"
                         >
@@ -855,6 +890,7 @@
                           class="btn btn-link p-0 btn-vista-previa-inventario llamar-visor"
                           data-id="${detalle.id ?? ""}"
                           data-contenido-id="${detalle.id ?? ""}"
+                          data-version-id="${esHistorico ? versionHistorica : ""}"
                           data-id-archivo="${item.idArchivo ?? item.id ?? ""}"
                           data-documento-id="${item.idArchivo ?? item.id ?? ""}"
                           data-archivo-id="${item.idArchivo ?? item.id ?? ""}"
@@ -890,9 +926,9 @@
                           data-endpoint="/api/v1/inventario/${esVistaFormatosNorma ? "normas" : "documentos"}/${detalle.id ?? ""
                         }/formatos/${item.idArchivo ?? item.id ?? ""}"
                           data-mostrar-descargar="true"
-                          data-mostrar-actualizar="${esAdmin && !esVistaFormatosNorma}"
-                          data-mostrar-eliminar="${esAdmin && !esVistaFormatosNorma}"
-                          data-mostrar-agregar-formato="${esAdmin && !esVistaFormatosNorma}"
+                          data-mostrar-actualizar="${esAdmin && !esHistorico && !esVistaFormatosNorma}"
+                          data-mostrar-eliminar="${esAdmin && !esHistorico && !esVistaFormatosNorma}"
+                          data-mostrar-agregar-formato="${esAdmin && !esHistorico && !esVistaFormatosNorma}"
                           data-mostrar-actualizar-norma="false"
                           title="Ver"
                           aria-label="Ver"
@@ -930,7 +966,7 @@
                       class="btn btn-link p-0 btn-descargar descargar-registro-inventario"
                       data-id="${idContenidoDescarga}"
                       data-contenido-id="${idContenidoDescarga}"
-                      data-version-id="${item.versionId ?? ""}"
+                      data-version-id="${item.versionId ?? (esHistorico ? versionHistorica : "")}"
                       data-id-archivo="${idArchivoDescarga}"
                       data-documento-id="${idArchivoDescarga}"
                       data-archivo-id="${idArchivoDescarga}"
