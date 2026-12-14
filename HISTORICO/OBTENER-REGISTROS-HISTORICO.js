@@ -653,6 +653,10 @@
                 true ||
                 registro.datosAdjuntos === true,
 
+            tieneFormatosAdjuntos:
+                registro.tieneFormatosAdjuntos === true ||
+                (Array.isArray(registro.formatosAdjuntos) && registro.formatosAdjuntos.length > 0),
+
             descargaPermitida:
                 registro.descargaPermitida !== false,
         };
@@ -691,15 +695,18 @@
 
         const tieneNormasAdjuntas =
             norma.tieneNormasAdjuntas === true;
+        const tieneFormatosAdjuntos =
+            norma.tieneFormatosAdjuntos === true;
+        const enlaceDetalle = `/web/normateca/detalle-inventario?id=${encodeURIComponent(versionId)}&contenidoId=${encodeURIComponent(contenidoId)}&historico=true`;
+        let botonNormasAdjuntas = "";
+        let botonFormatosAdjuntos = "";
 
         if (tieneNormasAdjuntas) {
-            return `
+            botonNormasAdjuntas = `
           <a
-            title="Ver documentos adjuntos"
-            aria-label="Ver documentos adjuntos"
-            href="/web/normateca/detalle-inventario?id=${encodeURIComponent(
-                versionId
-            )}&contenidoId=${encodeURIComponent(contenidoId)}&historico=true"
+            title="Ver normas adjuntas"
+            aria-label="Ver normas adjuntas"
+            href="${enlaceDetalle}"
             class="d-inline-flex align-items-center justify-content-center"
           >
             <i
@@ -710,7 +717,27 @@
         `;
         }
 
-        return "";
+        if (tieneFormatosAdjuntos) {
+            botonFormatosAdjuntos = `
+          <a
+            title="Ver formatos adjuntos"
+            aria-label="Ver formatos adjuntos"
+            href="${enlaceDetalle}"
+            class="d-inline-flex align-items-center justify-content-center"
+          >
+            <i class="bi bi-paperclip" aria-hidden="true"></i>
+          </a>
+        `;
+        }
+
+        if (botonNormasAdjuntas || botonFormatosAdjuntos) {
+            return `<div class="d-inline-flex align-items-center justify-content-center gap-2">
+                ${botonNormasAdjuntas}
+                ${botonFormatosAdjuntos}
+            </div>`;
+        }
+
+        return `<a title="Ver detalle de norma" aria-label="Ver detalle de norma" href="${enlaceDetalle}">Ver</a>`;
     }
 
     function tituloConVistaPrevia(norma) {
