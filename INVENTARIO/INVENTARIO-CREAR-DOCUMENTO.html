@@ -34,7 +34,7 @@
 
                         <p class="crear-documento-inventario-leyenda" id="leyenda-crear-inventario">
                             Para crear un documento selecciona o arrastra un archivo en formato
-                            .pdf o .docx.
+                            .pdf, .doc o .docx.
                         </p>
 
                         <input type="file" id="archivo-crear-inventario" accept=".pdf,.doc,.docx" hidden>
@@ -600,13 +600,13 @@
         if (leyenda) {
             leyenda.textContent = esFormatoAdjunto
                 ? "Para crear un formato adjunto selecciona o arrastra un archivo en formato .pdf, .docx, .xls, .xlsx o .pptx."
-                : "Para actualizar el Documento principal selecciona o arrastra un archivo en formato .pdf o .docx.";
+                : "Para actualizar el Documento principal selecciona o arrastra un archivo en formato .pdf, .doc o .docx.";
         }
 
         if (inputArchivo) {
             inputArchivo.accept = esFormatoAdjunto
                 ? ".pdf,.docx,.xls,.xlsx,.pptx"
-                : ".pdf,.docx";
+                : ".pdf,.doc,.docx";
         }
 
         actualizarControlesArchivoCrearInventario();
@@ -666,13 +666,13 @@
 
         const extensionesPermitidas = esFormatoAdjunto
             ? ["pdf", "docx", "xls", "xlsx", "pptx"]
-            : ["pdf", "docx"];
+            : ["pdf", "doc", "docx"];
 
         if (!extension || !extensionesPermitidas.includes(extension)) {
             throw new Error(
                 esFormatoAdjunto
                     ? "El archivo debe estar en formato .pdf, .docx, .xls, .xlsx o .pptx."
-                    : "El Documento principal debe estar en formato .pdf o .docx."
+                    : "El Documento principal debe estar en formato .pdf, .doc o .docx."
             );
         }
 

@@ -22,15 +22,8 @@
                 <div class="formato-asociado-actualizar">
                     <span>Documento principal</span>
 
-                    <strong class="nombre-formato-asociado">
-                        Sin formato asociado
-                    </strong>
+                    <strong class="nombre-formato-asociado" hidden></strong>
                 </div>
-
-                <p class="descripcion-actualizar-formato">
-                    Para agregar archivos asegúrate de que tengan un tamaño de entre
-                    200 y 300 KB, en formato .pdf o .docx.
-                </p>
 
                 <div class="fila-seleccion-actualizar-formato">
                     <button type="button" class="btn-seleccionar-actualizar-formato">
@@ -47,7 +40,7 @@
                 </div>
 
                 <input type="file" class="input-archivo-actualizar-formato"
-                    accept=".pdf,.docx,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                    accept=".pdf,.doc,.docx" />
 
                 <div class="upload-box-actualizar-formato" tabindex="0" role="button"
                     aria-label="Seleccionar o arrastrar archivo">
@@ -492,10 +485,10 @@
 
         const nombre = String(archivo.name || "").toLowerCase();
 
-        const extensionValida = nombre.endsWith(".pdf") || nombre.endsWith(".docx");
+        const extensionValida = nombre.endsWith(".pdf") || nombre.endsWith(".doc") || nombre.endsWith(".docx");
 
         if (!extensionValida) {
-            throw new Error("Solo se permiten archivos PDF o DOCX (.pdf, .docx).");
+            throw new Error("Solo se permiten archivos .pdf, .doc y docx");
         }
 
         return true;
@@ -511,19 +504,19 @@
         btnSeleccionar
     ) {
         if (input) {
-            input.accept = ".pdf,.docx";
-            input.setAttribute("aria-label", "Seleccionar archivo PDF o DOCX");
+            input.accept = ".pdf,.doc,.docx";
+            input.setAttribute("aria-label", "Seleccionar archivo PDF, DOC o DOCX");
         }
 
         if (uploadBox) {
             uploadBox.setAttribute(
                 "title",
-                "Seleccionar o arrastrar un archivo PDF o DOCX"
+                "Seleccionar o arrastrar un archivo PDF, DOC o DOCX"
             );
         }
 
         if (btnSeleccionar) {
-            btnSeleccionar.setAttribute("title", "Seleccionar archivo PDF o DOCX");
+            btnSeleccionar.setAttribute("title", "Seleccionar archivo PDF, DOC o DOCX");
         }
 
         modal
@@ -531,7 +524,7 @@
                 ".leyenda-actualizar-formato, .formatos-permitidos-actualizar-formato, [data-etiqueta-formatos]"
             )
             .forEach(function (etiqueta) {
-                etiqueta.textContent = "Formatos permitidos: PDF y DOCX (.pdf, .docx).";
+                etiqueta.textContent = "Formatos permitidos: PDF, DOC y DOCX (.pdf, .doc, .docx).";
             });
     }
 
@@ -699,7 +692,7 @@
             boton?.dataset?.nombreFormato ||
             boton?.dataset?.formato ||
             nombreDesdeFila ||
-            "Sin archivo asociado";
+            "";
 
         if (!contenidoId) {
             if (typeof window.abrirModal === "function") {
@@ -731,6 +724,7 @@
 
         if (nombreAsociado) {
             nombreAsociado.textContent = nombreFormato;
+            nombreAsociado.hidden = !String(nombreFormato).trim();
         }
 
         modal.dataset.abiertoPorBoton = "true";

@@ -251,6 +251,33 @@
                         `
                         : "";
 
+                    const esDocumentoPrincipal = ["DOCUMENTO", "DOCUMENTOS"].includes(tipoRegistro) &&
+                        item.tieneDocumentoPrincipal === true && idArchivoPrincipal !== "";
+                    const datosAccionesDocumento = esAdmin && esDocumentoPrincipal
+                        ? `data-id="${escaparPropiedadDocumento(idArchivoPrincipal)}"
+                           data-contenido-id="${escaparPropiedadDocumento(idDocumento)}"
+                           data-id-contenido="${escaparPropiedadDocumento(idDocumento)}"
+                           data-id-registro="${escaparPropiedadDocumento(idDocumento)}"
+                           data-documento-id="${escaparPropiedadDocumento(idArchivoPrincipal)}"
+                           data-id-archivo="${escaparPropiedadDocumento(idArchivoPrincipal)}"
+                           data-tipo="documento"
+                           data-codigo="${escaparPropiedadDocumento(item.codigo)}"
+                           data-titulo="${escaparPropiedadDocumento(item.titulo)}"
+                           data-nombre="${escaparPropiedadDocumento(item.documentoPrincipal?.nombre || item.titulo)}"`
+                        : "";
+                    const accionesDocumento = datosAccionesDocumento
+                        ? `<div class="d-inline-flex align-items-center justify-content-center gap-2">
+                            <button type="button" class="btn btn-link p-0 btn-editar"
+                              ${datosAccionesDocumento} title="Actualizar documento" aria-label="Actualizar documento">
+                              <i class="bi bi-arrow-clockwise"></i>
+                            </button>
+                            <button type="button" class="btn btn-link p-0 btn-eliminar-formato eliminar-registro-inventario"
+                              ${datosAccionesDocumento} title="Eliminar documento" aria-label="Eliminar documento">
+                              <i class="bi bi-trash"></i>
+                            </button>
+                          </div>`
+                        : "";
+
                     return `  
             ${esAdmin
                             ? `
@@ -316,7 +343,7 @@
                                 : ""
                             }
                     </td>
-                    <td class="text-center">${botonEngraneNorma}</td>
+                    <td class="text-center">${botonEngraneNorma}${accionesDocumento}</td>
                   `
                             : ""
                         }
@@ -505,17 +532,22 @@
 
                 if (tipo === "NORMA") {
                     const idNorma = encodeURIComponent(fila.id ?? "");
+                    const tieneNormasAdjuntas = fila.tieneNormasAdjuntas === true;
+                    const vistaAdjuntos = tieneNormasAdjuntas
+                        ? (tieneFormatosAdjuntos ? "ambos" : "normas")
+                        : (tieneFormatosAdjuntos ? "formatos" : "ninguno");
+                    const enlaceDetalle = `/web/normateca/detalle-inventario?id=${idNorma}&vistaAdjuntos=${vistaAdjuntos}`;
 
                     let botonNormasAdjuntas = "";
                     let botonFormatosAdjuntos = "";
 
                     // Validación independiente: normas adjuntas.
-                    if (fila.tieneNormasAdjuntas === true) {
+                    if (tieneNormasAdjuntas) {
                         botonNormasAdjuntas = `
               <a
                 title="Ver normas adjuntas"
                 aria-label="Ver normas adjuntas"
-                href="/web/normateca/detalle-inventario?id=${idNorma}"
+                href="${enlaceDetalle}"
               >
                 <i class="bi bi-folder-fill"></i>
               </a>
@@ -528,7 +560,7 @@
               <a
                 title="Ver formatos adjuntos"
                 aria-label="Ver formatos adjuntos"
-                href="/web/normateca/detalle-inventario?id=${idNorma}"
+                href="${enlaceDetalle}"
               >
                 <i class="bi bi-paperclip"></i>
               </a>
@@ -543,7 +575,7 @@
               </div>
             `;
                     }
-                    return `<a title="Ver detalle de norma" href="/web/normateca/detalle-inventario?id=${idNorma}">Ver</a>`;
+                    return `<a title="Ver detalle de norma" href="${enlaceDetalle}">Ver</a>`;
                 }
 
                 if (tipo === "DOCUMENTOS" && tieneAdjuntos) {

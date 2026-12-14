@@ -278,20 +278,29 @@
 
             const vistas = [];
             const mostrarTablas = !esHistorico || !contenidoNoEncontrado;
+            const vistaSolicitada = !esHistorico && tipo === "NORMA"
+                ? String(params.get("vistaAdjuntos") || "").trim().toLowerCase()
+                : "";
+            const vistaAdjuntos = ["ambos", "normas", "formatos", "ninguno"].includes(vistaSolicitada)
+                ? vistaSolicitada : "ambos";
             if (mostrarTablas && tipo === "NORMA") {
                 const normasAdjuntas = obtenerRecursosPorTipo({
                     ...detalle, tieneNormasAdjuntas: true, tieneFormatosAdjuntos: false,
                     ...(esHistorico ? { normasAdjuntas: normasHistoricas } : {}),
                 });
-                vistas.push({ formatos: false, recursos: normasAdjuntas });
+                if (vistaAdjuntos === "ambos" || vistaAdjuntos === "normas") {
+                    vistas.push({ formatos: false, recursos: normasAdjuntas });
+                }
                 vistas.push({ formatos: true, recursos: recursosFormatos });
             } else if (mostrarTablas) {
                 vistas.push({ formatos: false, recursos: obtenerRecursosPorTipo(detalle) });
             }
+            const tieneVistaPrincipal = vistas.some((vista) => !vista.formatos);
+            const tieneVistaFormatosNorma = tipo === "NORMA" && vistas.some((vista) => vista.formatos);
             const contenedorPrincipal = document.querySelector("#tabla-dinamica");
             prepararContenedoresLeyendas(contenedorPrincipal, mostrarLeyendas);
             document.getElementById("aviso-leyendas-clasificacion")?.remove();
-            if (esHistorico) {
+            if (esHistorico || !tieneVistaPrincipal) {
                 document.getElementById("mensaje-sin-resultados-detalle")?.remove();
                 [contenedorPrincipal, document.getElementById("tabla-normas-adjuntas-detalle")].forEach(function (tabla) {
                     if (tabla?.eventoBusquedaTablaDetalle) {
@@ -308,21 +317,22 @@
                     delete elemento.dataset.ocultoPorHistorico;
                     return;
                 }
-                if (vistas.length === 0) {
+                if (!tieneVistaPrincipal) {
                     if (!elemento.hidden) elemento.dataset.ocultoPorHistorico = "true";
                     elemento.hidden = true;
-                    if (esHistorico) elemento.querySelectorAll("tbody").forEach((cuerpo) => cuerpo.replaceChildren());
-                } else if (elemento.dataset.ocultoPorHistorico === "true") {
-                    elemento.hidden = false;
-                    delete elemento.dataset.ocultoPorHistorico;
+                    elemento.querySelectorAll("tbody").forEach((cuerpo) => cuerpo.replaceChildren());
+                } else {
+                    [elemento, ...elemento.querySelectorAll('[data-oculto-por-historico="true"]')].forEach(function (seccion) {
+                        if (seccion.dataset.ocultoPorHistorico === "true") {
+                            seccion.hidden = false;
+                            delete seccion.dataset.ocultoPorHistorico;
+                        }
+                    });
                 }
             });
-            if (mostrarLeyendas) {
-                pintarTablaLeyendas(detalle, enciclopedia, esAdmin, idDocumento, esHistorico);
-            }
             const tablaFormatosAnterior = document.getElementById("tabla-formatos-adjuntos-norma");
-            if (vistas.length <= 1) tablaFormatosAnterior?.remove();
-            if (vistas.length > 1 && contenedorPrincipal && !tablaFormatosAnterior) {
+            if (!tieneVistaFormatosNorma) tablaFormatosAnterior?.remove();
+            if (tieneVistaFormatosNorma && contenedorPrincipal && !tablaFormatosAnterior) {
                 const contenedorFormatos = document.createElement("div");
                 contenedorFormatos.id = "tabla-formatos-adjuntos-norma";
                 contenedorFormatos.className = "pt-5 pb-5 mt-4";
@@ -351,8 +361,11 @@
                 `;
                 contenedorPrincipal.insertAdjacentElement("afterend", contenedorFormatos);
             }
+            if (mostrarLeyendas) {
+                pintarTablaLeyendas(detalle, enciclopedia, esAdmin, idDocumento, esHistorico);
+            }
 
-            for (const [indiceVista, vista] of vistas.entries()) {
+            for (const vista of vistas) {
             const esVistaFormatosNorma = tipo === "NORMA" && vista.formatos;
             // Consultar formatos después de resolver Enciclopedia y pintar Normas adjuntas.
             if (esVistaFormatosNorma && cargarFormatosNorma) {
@@ -375,9 +388,9 @@
                 }
             }
             const recursos = esVistaFormatosNorma ? recursosFormatos : vista.recursos;
-            const selectorTabla = indiceVista === 0
-                ? (mostrarLeyendas ? "#tabla-normas-adjuntas-detalle" : "#tabla-dinamica")
-                : "#tabla-formatos-adjuntos-norma";
+            const selectorTabla = esVistaFormatosNorma
+                ? "#tabla-formatos-adjuntos-norma"
+                : (mostrarLeyendas ? "#tabla-normas-adjuntas-detalle" : "#tabla-dinamica");
             /*
              * DOCUMENTOS conserva exactamente su tabla actual.
              * NORMA replica la estructura de la tabla principal de Inventario.
@@ -926,9 +939,9 @@
                           data-endpoint="/api/v1/inventario/${esVistaFormatosNorma ? "normas" : "documentos"}/${detalle.id ?? ""
                         }/formatos/${item.idArchivo ?? item.id ?? ""}"
                           data-mostrar-descargar="true"
-                          data-mostrar-actualizar="${esAdmin && !esHistorico && !esVistaFormatosNorma}"
-                          data-mostrar-eliminar="${esAdmin && !esHistorico && !esVistaFormatosNorma}"
-                          data-mostrar-agregar-formato="${esAdmin && !esHistorico && !esVistaFormatosNorma}"
+                          data-mostrar-actualizar="false"
+                          data-mostrar-eliminar="false"
+                          data-mostrar-agregar-formato="false"
                           data-mostrar-actualizar-norma="false"
                           title="Ver"
                           aria-label="Ver"
@@ -1007,6 +1020,27 @@
                           ><i class="bi bi-trash"></i></button>`
                         : "";
 
+                    const datosAccionesDocumento = esAdmin && !esHistorico && !esVistaFormatosNorma && !esNormaAdjunta
+                        ? `data-id="${escaparDatoDocumento(idArchivoDescarga)}"
+                           data-contenido-id="${escaparDatoDocumento(idContenidoDescarga)}"
+                           data-id-contenido="${escaparDatoDocumento(idContenidoDescarga)}"
+                           data-id-registro="${escaparDatoDocumento(idContenidoDescarga)}"
+                           data-documento-id="${escaparDatoDocumento(idArchivoDescarga)}"
+                           data-id-archivo="${escaparDatoDocumento(idArchivoDescarga)}"
+                           data-tipo="documento"
+                           data-nombre="${escaparDatoDocumento(item.nombre ?? item.titulo ?? "")}"`
+                        : "";
+                    const accionesDocumento = datosAccionesDocumento
+                        ? `<button type="button" class="btn btn-link p-0 btn-editar ml-2"
+                             ${datosAccionesDocumento} title="Actualizar documento adjunto" aria-label="Actualizar documento adjunto">
+                             <i class="bi bi-arrow-clockwise"></i>
+                           </button>
+                           <button type="button" class="btn btn-link p-0 btn-eliminar-formato ml-2"
+                             ${datosAccionesDocumento} title="Eliminar documento adjunto" aria-label="Eliminar documento adjunto">
+                             <i class="bi bi-trash"></i>
+                           </button>`
+                        : "";
+
                     return `
                     <td>
                       ${tituloConVistaPrevia}
@@ -1024,7 +1058,7 @@
                       ${formatearFechaDetalle(item.fechaCreacion)}
                     </td>
         
-                    ${esAdmin
+                    ${esAdmin && !esVistaFormatosNorma
                             ? `<td>
                       ${formatearFechaDetalle(
                                 item.fechaModificacion ?? item.fechaActualizacion
@@ -1036,6 +1070,7 @@
                     <td class="text-center">
                       ${accionDescargar}
                       ${accionEliminar}
+                      ${accionesDocumento}
                     </td>
           
                   `;
@@ -1044,7 +1079,7 @@
                 configuracionTabla = {
                     contenedor: "#tabla-dinamica",
 
-                    titulo: esVistaFormatosNorma ? "FORMATOS ADJUNTOS" : `${obtenerTituloTabla(detalle, recursos.length)}`,
+                    titulo: esVistaFormatosNorma ? "Formatos Adjuntos de Norma" : `${obtenerTituloTabla(detalle, recursos.length)}`,
 
                     botonAccion: {
                         mostrar: false,
@@ -1068,7 +1103,7 @@
                             titulo: "Fecha de creación",
                             ordenar: true,
                         },
-                        ...(esAdmin
+                        ...(esAdmin && !esVistaFormatosNorma
                             ? [
                                 {
                                     titulo: "Última fecha de actualización",
@@ -1088,11 +1123,11 @@
             }
 
             configuracionTabla.contenedor = selectorTabla;
-            if (indiceVista > 0) {
+            if (esVistaFormatosNorma) {
                 configuracionTabla.selectRows = "#selectRows-formatos-norma";
                 configuracionTabla.paginador = "#paginador-formatos-norma";
             }
-            if (tipo === "NORMA") configuracionTabla.titulo = vista.formatos ? "FORMATOS ADJUNTOS" : "NORMAS ADJUNTAS";
+            if (tipo === "NORMA") configuracionTabla.titulo = vista.formatos ? "Formatos Adjuntos de Norma" : "Normas Adjuntas";
             window.crearTablaDinamica(configuracionTabla);
             aplicarEstilosDetalleTabla(selectorTabla);
             const contenedorVista = document.querySelector(selectorTabla);
@@ -1230,7 +1265,7 @@
         });
         window.crearTablaDinamica({
             contenedor: "#tabla-leyendas-clasificacion",
-            titulo: "LEYENDAS DE CLASIFICACIÓN",
+            titulo: "Leyendas de Clasificación",
             mostrarFiltroAnio: false,
             selectRows: "#selectRows-leyendas-clasificacion",
             paginador: "#paginador-leyendas-clasificacion",
@@ -1238,6 +1273,10 @@
             filas,
         });
         aplicarEstilosDetalleTabla("#tabla-leyendas-clasificacion");
+        contenedor.querySelector(".tabla-h1")?.style.removeProperty("text-align");
+        const columnaNumero = contenedor.querySelector("thead th:first-child");
+        columnaNumero?.style.setProperty("text-align", "center", "important");
+        columnaNumero?.querySelector(".btn-filtro")?.style.setProperty("justify-content", "center", "important");
         contenedor.querySelector(".acciones-agregar-leyenda")?.remove();
         if (esAdmin && !esHistorico) {
             const acciones = document.createElement("div");
@@ -1378,9 +1417,9 @@
                     data-descarga-permitida="${detalle.descargaPermitida !== false
                 }"
                     data-mostrar-descargar="true"
-                    data-mostrar-actualizar="${esDocumento && esAdmin}"
-                    data-mostrar-eliminar="${esDocumento && esAdmin}"
-                    data-mostrar-agregar-formato="${esDocumento && esAdmin}"
+                    data-mostrar-actualizar="false"
+                    data-mostrar-eliminar="false"
+                    data-mostrar-agregar-formato="false"
                     data-mostrar-actualizar-norma="${tipo === "NORMA" && esAdmin && !esHistorico
                 }"
                     title="${esDocumento
@@ -1637,15 +1676,19 @@
     }
 
     function obtenerTituloTabla(detalle, total = 0) {
+        const tipo = String(detalle?.tipo || "").trim().toUpperCase();
+        if (tipo === "DOCUMENTO" || tipo === "DOCUMENTOS") {
+            return "Formatos Adjuntos de Documento";
+        }
         if (detalle?.tieneNormasAdjuntas === true) {
-            return `NORMAS ADJUNTAS`;
+            return "Normas Adjuntas";
         }
 
         if (detalle?.tieneFormatosAdjuntos === true) {
-            return `FORMATOS ADJUNTOS`;
+            return "Formatos Adjuntos de Norma";
         }
 
-        return `ARCHIVOS ADJUNTOS`;
+        return "Archivos Adjuntos";
     }
 
     function quitarExtensionTitulo(titulo) {
@@ -1728,6 +1771,7 @@
 
     function aplicarEstilosDetalleTabla(selector = "#tabla-dinamica") {
         const tabla = document.querySelector(`${selector} table`);
+        document.querySelector(`${selector} .tabla-h1`)?.style.setProperty("text-transform", "none", "important");
 
         if (!tabla) return;
 

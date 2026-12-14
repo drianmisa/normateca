@@ -627,11 +627,11 @@ async function abrirVistaPreviaInventario(boton) {
 
             mostrarDescargar: puedeDescargarDocumento,
 
-            mostrarActualizar: esAdministrador && esDocumento,
+            mostrarActualizar: false,
 
-            mostrarEliminar: esAdministrador && esDocumento,
+            mostrarEliminar: false,
 
-            mostrarAgregarFormato: esAdministrador && esDocumento,
+            mostrarAgregarFormato: false,
 
             mostrarActualizarNorma: false,
 

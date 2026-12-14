@@ -8,7 +8,7 @@ let eliminarFormatoInventarioEnProceso = false;
 /*************************************/
 function buscarDocumentoPadreInventario(contenidoId, documentoId) {
     const botonesVisor = document.querySelectorAll(
-        ".btn-vista-previa-inventario.llamar-visor"
+        "#detalle-documento-header .btn-vista-previa-inventario.llamar-visor"
     );
 
     return Array.from(botonesVisor).find(function (boton) {

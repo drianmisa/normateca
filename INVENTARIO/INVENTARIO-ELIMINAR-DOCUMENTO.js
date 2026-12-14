@@ -239,8 +239,8 @@ async function eliminarDocumento({
             titulo: "Eliminar documento",
 
             contenido: codigo
-                ? `¿Deseas eliminar el archivo del documento ${codigo}?`
-                : "¿Deseas eliminar el archivo de este documento?",
+                ? `¿Estas seguro de que deseas eliminar el archivo ${codigo}?`
+                : "¿Estas seguro de que deseas eliminar el archivo de este documento?",
 
             contenido1: "Esta acción no se puede deshacer.",
 
