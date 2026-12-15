@@ -223,7 +223,8 @@
             if (tipo === "NORMA" && !contenidoNoEncontrado) {
                 pintarAsociacionDetalle(enciclopedia?.asociacion);
             }
-            const mostrarLeyendas = enciclopedia?.tipoEnciclopedia === true;
+            const mostrarLeyendas = enciclopedia?.tipoEnciclopedia === true &&
+                (!esHistorico || (Array.isArray(enciclopedia.leyendas) && enciclopedia.leyendas.length > 0));
             const tipoEnciclopediaActual = typeof enciclopedia?.tipoEnciclopedia === "boolean"
                 ? enciclopedia.tipoEnciclopedia
                 : esVerdadero(detalle.tipoEnciclopedia);
@@ -288,12 +289,18 @@
                     ...detalle, tieneNormasAdjuntas: true, tieneFormatosAdjuntos: false,
                     ...(esHistorico ? { normasAdjuntas: normasHistoricas } : {}),
                 });
-                if (vistaAdjuntos === "ambos" || vistaAdjuntos === "normas") {
+                if ((vistaAdjuntos === "ambos" || vistaAdjuntos === "normas") &&
+                    (!esHistorico || normasAdjuntas.length > 0)) {
                     vistas.push({ formatos: false, recursos: normasAdjuntas });
                 }
-                vistas.push({ formatos: true, recursos: recursosFormatos });
+                if (!esHistorico || recursosFormatos.length > 0) {
+                    vistas.push({ formatos: true, recursos: recursosFormatos });
+                }
             } else if (mostrarTablas) {
-                vistas.push({ formatos: false, recursos: obtenerRecursosPorTipo(detalle) });
+                const recursos = obtenerRecursosPorTipo(detalle);
+                if (!esHistorico || recursos.length > 0) {
+                    vistas.push({ formatos: false, recursos });
+                }
             }
             const tieneVistaPrincipal = vistas.some((vista) => !vista.formatos);
             const tieneVistaFormatosNorma = tipo === "NORMA" && vistas.some((vista) => vista.formatos);
@@ -331,7 +338,12 @@
                 }
             });
             const tablaFormatosAnterior = document.getElementById("tabla-formatos-adjuntos-norma");
-            if (!tieneVistaFormatosNorma) tablaFormatosAnterior?.remove();
+            if (!tieneVistaFormatosNorma) {
+                if (tablaFormatosAnterior?.eventoBusquedaTablaDetalle) {
+                    document.removeEventListener("input", tablaFormatosAnterior.eventoBusquedaTablaDetalle);
+                }
+                tablaFormatosAnterior?.remove();
+            }
             if (tieneVistaFormatosNorma && contenedorPrincipal && !tablaFormatosAnterior) {
                 const contenedorFormatos = document.createElement("div");
                 contenedorFormatos.id = "tabla-formatos-adjuntos-norma";
