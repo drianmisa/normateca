@@ -11,13 +11,51 @@
         display: none;
     }
 
-    .sign-in-form [role="alert"] {
+    .sign-in-form .alert[role="alert"] {
         visibility: hidden;
+    }
+
+    .normateca-campo-obligatorio-login {
+        color: #dc3545 !important;
+        visibility: visible !important;
     }
 </style>
 
 
 <script>
+    (function () {
+        var MENSAJE_OBLIGATORIO = '*Campo obligatorio';
+        var SELECTOR_CAMPOS = 'input[name$="_login"], input[name$="_password"]';
+
+        if (window.camposObligatoriosLoginNormateca) {
+            window.camposObligatoriosLoginNormateca.destruir();
+        }
+
+        function actualizarMensajesObligatorios() {
+            document.querySelectorAll(SELECTOR_CAMPOS).forEach(function (campo) {
+                if (!campo.closest('.sign-in-form, .portlet-login, .login-form, form[action*="login"]')) return;
+                var grupo = campo.closest('.form-group');
+                if (!grupo) return;
+
+                // Conservar la validación de Liferay y personalizar solo el error required.
+                grupo.querySelectorAll('.form-validator-stack .required, .form-feedback-item.required').forEach(function (mensaje) {
+                    if (mensaje.textContent !== MENSAJE_OBLIGATORIO) {
+                        mensaje.textContent = MENSAJE_OBLIGATORIO;
+                    }
+                    mensaje.classList.add('normateca-campo-obligatorio-login');
+                });
+            });
+        }
+
+        var observador = new MutationObserver(actualizarMensajesObligatorios);
+        observador.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+        actualizarMensajesObligatorios();
+
+        window.camposObligatoriosLoginNormateca = {
+            destruir: function () { observador.disconnect(); }
+        };
+    })();
+
     (function () {
         // El aviso de sesión expirada lo controla su propio componente.
         if (new URLSearchParams(window.location.search).get('motivo') === 'inactividad') return;
@@ -27,10 +65,10 @@
         var IDENTIFIER_SELECTOR = 'input[name$="_login"]';
         var IDENTIFIER_PARAM_NAME = 'screenName';
         var ALERT_SELECTORS = [
-            '.sign-in-form [role="alert"]',
-            '.portlet-login [role="alert"]',
-            '.login-form [role="alert"]',
-            'form[action*="login"] [role="alert"]',
+            '.sign-in-form .alert[role="alert"]',
+            '.portlet-login .alert[role="alert"]',
+            '.login-form .alert[role="alert"]',
+            'form[action*="login"] .alert[role="alert"]',
             '.alert-danger[role="alert"]'
         ];
         var NAMESPACE = '_' + RESOURCE_PORTLET_NAME + '_';

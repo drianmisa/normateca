@@ -707,7 +707,7 @@
             title="Ver normas adjuntas"
             aria-label="Ver normas adjuntas"
             href="${enlaceDetalle}"
-            class="d-inline-flex align-items-center justify-content-center"
+            class="btn btn-link p-0 m-0 d-inline-flex align-items-center justify-content-center"
           >
             <i
               class="bi bi-folder-fill"
@@ -723,7 +723,7 @@
             title="Ver formatos adjuntos"
             aria-label="Ver formatos adjuntos"
             href="${enlaceDetalle}"
-            class="d-inline-flex align-items-center justify-content-center"
+            class="btn btn-link p-0 m-0 d-inline-flex align-items-center justify-content-center"
           >
             <i class="bi bi-paperclip" aria-hidden="true"></i>
           </a>
@@ -731,13 +731,13 @@
         }
 
         if (botonNormasAdjuntas || botonFormatosAdjuntos) {
-            return `<div class="d-inline-flex align-items-center justify-content-center gap-2">
+            return `<div class="d-inline-flex align-items-center justify-content-center">
                 ${botonNormasAdjuntas}
                 ${botonFormatosAdjuntos}
             </div>`;
         }
 
-        return `<a title="Ver detalle de norma" aria-label="Ver detalle de norma" href="${enlaceDetalle}">Ver</a>`;
+        return `<a class="btn btn-link p-0" title="Ver detalle de norma" aria-label="Ver detalle de norma" href="${enlaceDetalle}">Ver</a>`;
     }
 
     function tituloConVistaPrevia(norma) {
