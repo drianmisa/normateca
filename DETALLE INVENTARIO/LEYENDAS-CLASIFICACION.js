@@ -8,6 +8,14 @@
         return [true, "true", 1, "1"].includes(valor);
     }
 
+    function formatearFechaClasificacion(fecha) {
+        const valor = String(fecha || "").trim();
+        const fechaIso = valor.match(/^(\d{4})[-/](\d{2})[-/](\d{2})(?:T|\s|$)/);
+        if (fechaIso) return `${fechaIso[3]}-${fechaIso[2]}-${fechaIso[1]}`;
+        const fechaLocal = valor.match(/^(\d{2})[-/](\d{2})[-/](\d{4})(?:T|\s|$)/);
+        return fechaLocal ? `${fechaLocal[1]}-${fechaLocal[2]}-${fechaLocal[3]}` : "";
+    }
+
     async function obtenerPermisos(datos) {
         const esAdmin = typeof window.usuarioEsAdminNormateca === "function"
             ? await window.usuarioEsAdminNormateca()
@@ -94,15 +102,17 @@
             } else {
                 if (typeof window.abrirVisorDocumento !== "function") throw new Error("El visor de documentos no está disponible.");
                 url.searchParams.delete("download");
+                const tituloLeyenda = String(datos.nombreArchivo ?? "").trim() ||
+                    ["Leyenda clasificación", formatearFechaClasificacion(datos.fechaClasificacion)].filter(Boolean).join(" ");
                 await window.abrirVisorDocumento({
                     tipo: "NORMA", id: datos.contenidoId, contenidoId: datos.contenidoId,
                     idContenido: datos.contenidoId, versionId: datos.versionId,
                     idArchivo: datos.documentoId, documentoId: datos.documentoId,
-                    titulo: datos.titulo, tituloNorma: datos.tituloNorma, codigo: datos.codigo,
+                    titulo: tituloLeyenda, tituloNorma: tituloLeyenda, codigo: datos.codigo,
                     nombre: datos.titulo, nombreArchivo: `${datos.titulo}.pdf`, extensionArchivo: "pdf",
                     clasificacion: datos.clasificacion, icono: "bi bi-file-earmark-pdf",
                     rutaPdf: url.href, ruta: url.href,
-                    mostrarCodigo: permisos.esAdmin, mostrarTituloNorma: Boolean(datos.tituloNorma),
+                    mostrarCodigo: false, mostrarClasificacion: false, mostrarTituloNorma: true,
                     mostrarFechaVigencia: false, mostrarFechaActualizacion: false,
                     mostrarActualizar: false, mostrarEliminar: false, mostrarActualizarNorma: false,
                     mostrarAgregarFormato: false, mostrarBoton: false,

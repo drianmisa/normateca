@@ -1263,6 +1263,7 @@
                 data-documento-id="${escaparDatoDocumento(leyenda.idDocumento ?? "")}"
                 data-consecutivo="${escaparDatoDocumento(leyenda.consecutivo ?? "")}"
                 data-titulo="${escaparDatoDocumento(titulo)}"
+                data-nombre-archivo="${escaparDatoDocumento(leyenda.nombreArchivo ?? "")}"
                 data-titulo-norma="${escaparDatoDocumento(detalle.titulo ?? "")}"
                 data-codigo="${escaparDatoDocumento(detalle.codigo ?? "")}"
                 data-clasificacion="${escaparDatoDocumento(detalle.clasificacion ?? "")}"
