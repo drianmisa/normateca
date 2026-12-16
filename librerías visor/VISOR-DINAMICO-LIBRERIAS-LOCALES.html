@@ -304,8 +304,7 @@
 
 <script>
 window.rutasLibreriasVisorNormateca = {
-    jsZipUrl: "/documents/d/normateca/jszip-3-10-1",            // JSZIP-3.10.1.js
-    docxPreviewUrl: "/documents/d/normateca/docx-preview-0-3-6", // DOCX-PREVIEW-0.3.6.js
+    wordEngineUrl: "/documents/d/normateca/office-engine-0-22-0", // OFFICE-ENGINE-0.22.0.js
     sheetJsUrl: "/documents/d/normateca/sheetjs-0-18-5",         // SHEETJS-0.18.5.js
     pdfJsUrl: "/documents/d/normateca/pdfjs-3-11-174",           // PDFJS-3.11.174.js
     pdfWorkerUrl: "/documents/d/normateca/pdf-worker-min",      // pdf.worker.min.js (versión 3.11.174)
@@ -440,15 +439,10 @@ window.rutasLibreriasVisorNormateca = {
             pesoArchivo: "",
             fechaCreacion: "",
             // Las rutas se configuran juntas al principio de este script.
-            jsZipUrl: window.rutasLibreriasVisorNormateca.jsZipUrl,
-
-            docxPreviewUrl:
-                window.rutasLibreriasVisorNormateca.docxPreviewUrl,
+            wordEngineUrl: window.rutasLibreriasVisorNormateca.wordEngineUrl,
 
             sheetJsUrl:
                 window.rutasLibreriasVisorNormateca.sheetJsUrl,
-
-            officeViewerUrl: "https://view.officeapps.live.com/op/embed.aspx?src=",
 
             onCerrar: null,
             onBoton: null,
@@ -1123,22 +1117,6 @@ window.rutasLibreriasVisorNormateca = {
     background: #fff;
     }
     
-    #modal-visor-documento .office-documento-contenido .docx-wrapper {
-    width: 100%;
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    padding: 12px !important;
-    background: #e9ecef !important;
-    }
-    
-    #modal-visor-documento .office-documento-contenido .docx-wrapper > section.docx {
-    flex-shrink: 0;
-    margin: 0 !important;
-    }
-    
     #modal-visor-documento .visor-excel-hojas {
     position: sticky;
     top: 0;
@@ -1218,6 +1196,9 @@ window.rutasLibreriasVisorNormateca = {
         let urlObjetoTemporal = urlObjetoTemporalInicial;
         let observadorAnchoVisor = null;
         let temporizadorAjusteAncho = null;
+        let visorWord = null;
+        let temporizadorWord = null;
+        let observadorWord = null;
 
         const obtenerAnchoContenidoVisor = function (elemento) {
             if (!elemento) return 0;
@@ -1227,18 +1208,18 @@ window.rutasLibreriasVisorNormateca = {
                 (parseFloat(estilo.paddingRight) || 0));
         };
 
-        const ajustarDocxAlAncho = function () {
-            if (modalCerrado || !modal.isConnected) return;
-            const wrapper = modal.querySelector('.office-documento-contenido .docx-wrapper');
-            const anchoDisponible = obtenerAnchoContenidoVisor(wrapper);
-            if (!anchoDisponible) return;
-
-            wrapper.querySelectorAll(':scope > section.docx').forEach(function (pagina) {
-                // offsetWidth conserva el ancho de la hoja sin el zoom aplicado.
-                // Escalar toda la hoja mantiene márgenes, imágenes y proporciones.
-                const anchoOriginal = pagina.offsetWidth;
-                if (anchoOriginal > 0) pagina.style.zoom = String(anchoDisponible / anchoOriginal);
-            });
+        const ajustarWordAlAncho = function () {
+            if (modalCerrado || !modal.isConnected || !visorWord) return;
+            const sombra = modal.querySelector(".word-documento-local")?.shadowRoot;
+            const pagina = sombra?.querySelector(".de-page-inner");
+            const area = sombra?.querySelector(".de-scroll");
+            if (!pagina?.offsetWidth || !area?.clientWidth) return;
+            // Office Engine reserva 24 px por lado; el ajuste "fit" se limita al 125 %.
+            const escala = Math.max(0.1, (area.clientWidth - 48) / pagina.offsetWidth);
+            const escalaActualWord = pagina.getBoundingClientRect().width / pagina.offsetWidth;
+            if (Math.abs(escala - escalaActualWord) > 0.005) {
+                visorWord.controller.setZoom(escala);
+            }
         };
 
         const limitarNumero = function (numero, minimo, maximo) {
@@ -1428,8 +1409,7 @@ window.rutasLibreriasVisorNormateca = {
             if (validar()) return window[nombre];
 
             const rutas = {
-                JSZip: data.jsZipUrl,
-                docx: data.docxPreviewUrl,
+                OfficeEngine: data.wordEngineUrl,
                 XLSX: data.sheetJsUrl,
                 pdfjsLib: data.pdfJsUrl,
             };
@@ -1529,187 +1509,94 @@ window.rutasLibreriasVisorNormateca = {
 
         /*
             
-            RENDERIZAR WORD DOCX
+            RENDERIZAR WORD DOC / DOCX
             
             --------------------------------------------------------------------------
             
             */
 
-        const validarArrayBufferDocx = function (arrayBuffer) {
-            if (!arrayBuffer || arrayBuffer.byteLength < 4) {
+        const validarArchivoWord = function (arrayBuffer) {
+            if (!arrayBuffer || arrayBuffer.byteLength < 8) {
                 throw new Error("El servicio devolvió un archivo vacío o incompleto.");
             }
-
             const bytes = new Uint8Array(arrayBuffer);
-
-            const esZip =
-                bytes[0] === 0x50 &&
-                bytes[1] === 0x4b &&
-                ((bytes[2] === 0x03 && bytes[3] === 0x04) ||
-                    (bytes[2] === 0x05 && bytes[3] === 0x06) ||
-                    (bytes[2] === 0x07 && bytes[3] === 0x08));
-
-            if (!esZip) {
-                let muestra = "";
-
-                try {
-                    muestra = new TextDecoder("utf-8")
-                        .decode(bytes.slice(0, Math.min(bytes.length, 300)))
-                        .trim();
-                } catch (error) { }
-
-                if (muestra.startsWith("{") || muestra.startsWith("[")) {
-                    throw new Error("El servicio devolvió JSON en lugar del archivo DOCX.");
-                }
-
-                if (
-                    muestra.startsWith("<!DOCTYPE") ||
-                    muestra.startsWith("<html") ||
-                    muestra.startsWith("<")
-                ) {
-                    throw new Error("El servicio devolvió HTML en lugar del archivo DOCX.");
-                }
-
-                throw new Error("La respuesta recibida no corresponde a un DOCX válido.");
+            const esDocx = bytes[0] === 0x50 && bytes[1] === 0x4b;
+            const firmaDoc = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+            const esDoc = firmaDoc.every((byte, indice) => bytes[indice] === byte);
+            const esRtf = /^\{\\rtf/i.test(new TextDecoder().decode(bytes.slice(0, 20)).trim());
+            if (!esDocx && !esDoc && !esRtf) {
+                throw new Error("La respuesta recibida no corresponde a un archivo Word válido.");
             }
         };
 
-        const renderizarDocx = async function () {
+        const renderizarWord = async function () {
             const loader = modal.querySelector(".office-documento-loader");
             const contenido = modal.querySelector(".office-documento-contenido");
-
+            const mostrarErrorWord = function (error) {
+                clearTimeout(temporizadorWord);
+                if (modalCerrado || !modal.isConnected) return;
+                visorWord?.destroy();
+                visorWord = null;
+                mostrarErrorOffice("No fue posible visualizar el archivo Word dentro del visor.");
+                const detalle = document.createElement("div");
+                detalle.style.cssText = "margin-top:8px;font-size:13px;opacity:0.75";
+                detalle.textContent = error?.message || "Error desconocido al procesar el archivo.";
+                contenido?.querySelector(".office-documento-error")?.appendChild(detalle);
+            };
             try {
                 if (loader) {
                     loader.style.display = "flex";
                     loader.textContent = "Cargando documento Word...";
                 }
-
-                await cargarLibreriaPorRutaVisor("JSZip", function () {
-                    return Boolean(
-                        window.JSZip && typeof window.JSZip.loadAsync === "function"
-                    );
+                await cargarLibreriaPorRutaVisor("OfficeEngine", function () {
+                    return typeof window.OfficeEngine?.mount === "function";
                 });
-
-                await cargarLibreriaPorRutaVisor(
-                    "docx",
-                    function () {
-                        return Boolean(
-                            window.docx && typeof window.docx.renderAsync === "function"
-                        );
-                    }
-                );
-
                 const arrayBuffer = await obtenerArchivoComoArrayBuffer();
+                validarArchivoWord(arrayBuffer);
+                if (modalCerrado || !modal.isConnected || !contenido) return;
 
-                validarArrayBufferDocx(arrayBuffer);
-
-                if (modalCerrado || !modal.isConnected || !contenido) {
-                    return;
+                // Aislar los estilos del documento de los estilos de Liferay.
+                const anfitrion = document.createElement("div");
+                anfitrion.className = "word-documento-local";
+                anfitrion.style.cssText = "width:100%;height:100%";
+                contenido.style.height = "100%";
+                modal.querySelector(".content-office").style.overflow = "hidden";
+                const sombra = anfitrion.attachShadow({ mode: "open" });
+                if (documentoProtegido) {
+                    const proteccion = document.createElement("style");
+                    proteccion.textContent = "*{user-select:none!important;-webkit-user-select:none!important;-webkit-user-drag:none!important}";
+                    sombra.appendChild(proteccion);
                 }
-
-                contenido.innerHTML = "";
-
-                await window.docx.renderAsync(arrayBuffer, contenido, contenido, {
-                    className: "docx",
-                    inWrapper: true,
-                    ignoreWidth: false,
-                    ignoreHeight: false,
-                    ignoreFonts: false,
-                    breakPages: true,
-                    renderHeaders: true,
-                    renderFooters: true,
-                    renderFootnotes: true,
-                    renderEndnotes: true,
-                    useBase64URL: true,
-                    experimental: true,
-                    trimXmlDeclaration: true,
-                });
-
-                if (
-                    !contenido.querySelector(".docx-wrapper") &&
-                    contenido.children.length === 0
-                ) {
-                    throw new Error(
-                        "El documento se procesó, pero no generó contenido visible."
-                    );
-                }
-
-                ajustarDocxAlAncho();
-
-                if (loader) {
-                    loader.style.display = "none";
-                }
-            } catch (error) {
-                console.error("Error renderizando DOCX:", error);
-
-                const detalle =
-                    error && error.message
-                        ? String(error.message)
-                        : "Error desconocido al procesar el archivo.";
-
-                mostrarErrorOffice(
-                    `
-      <div>
-        <div>
-          No fue posible visualizar el archivo Word dentro del visor.
-        </div>
-    
-        <div
-          style="
-            margin-top: 8px;
-            font-size: 13px;
-            opacity: 0.75;
-          "
-        >
-          ${detalle}
-        </div>
-      </div>
-    `
-                );
-            }
-        };
-
-        const renderizarDocLegacy = function () {
-            const loader = modal.querySelector(".office-documento-loader");
-            const contenido = modal.querySelector(".office-documento-contenido");
-
-            if (!contenido) {
-                return;
-            }
-
-            const urlOffice = data.officeViewerUrl + encodeURIComponent(rutaDocumento);
-
-            contenido.classList.toggle("office-doc-protegido", documentoProtegido);
-
-            contenido.innerHTML = `
-    <iframe
-    src="${urlOffice}"
-    title="Vista previa del documento Word"
-    frameborder="0"
-    draggable="false"
-    ></iframe>
-    `;
-
-            const iframe = contenido.querySelector("iframe");
-
-            if (iframe && loader) {
-                iframe.addEventListener(
-                    "load",
-                    function () {
-                        loader.style.display = "none";
+                const raiz = document.createElement("div");
+                raiz.style.cssText = "width:100%;height:100%";
+                sombra.appendChild(raiz);
+                contenido.replaceChildren(anfitrion);
+                observadorWord = new MutationObserver(programarAjusteAnchoVisor);
+                observadorWord.observe(sombra, { childList: true, subtree: true });
+                let nombreWord = String(data.nombreArchivo || data.nombre || data.titulo || "Documento").trim();
+                if (!/\.docx?$/i.test(nombreWord)) nombreWord += "." + extensionDocumento;
+                temporizadorWord = setTimeout(function () {
+                    mostrarErrorWord(new Error("Se agotó el tiempo de visualización del documento Word."));
+                }, 120000);
+                visorWord = window.OfficeEngine.mount(raiz, {
+                    src: arrayBuffer, name: nombreWord, zoom: "fit", headless: true,
+                    toolbar: false, editable: false, allowEdit: false, allowSave: false,
+                    allowDownload: false, fileMenu: false, allowOpen: false,
+                    comments: false, captureSelectAll: false,
+                    onLoad: function () {
+                        clearTimeout(temporizadorWord);
+                        programarAjusteAnchoVisor();
+                        if (!modalCerrado && modal.isConnected && loader) loader.style.display = "none";
                     },
-                    { once: true }
-                );
+                    onError: mostrarErrorWord,
+                });
+            } catch (error) {
+                console.error("Error renderizando Word:", error);
+                mostrarErrorWord(error);
             }
         };
 
-        /*
-            
-            RENDERIZAR EXCEL XLS / XLSX
-            
-            --------------------------------------------------------------------------
-            
-            */
+        /* RENDERIZAR EXCEL XLS / XLSX */
 
         const renderizarExcel = async function () {
             const loader = modal.querySelector(".office-documento-loader");
@@ -1794,13 +1681,8 @@ window.rutasLibreriasVisorNormateca = {
                 return;
             }
 
-            if (extensionDocumento === "docx") {
-                renderizarDocx();
-                return;
-            }
-
-            if (extensionDocumento === "doc") {
-                renderizarDocLegacy();
+            if (esDocumentoWord) {
+                renderizarWord();
                 return;
             }
 
@@ -1810,10 +1692,13 @@ window.rutasLibreriasVisorNormateca = {
         };
 
         const programarAjusteAnchoVisor = function () {
+            // La paginación de Word puede generar varias mutaciones consecutivas.
+            if (esDocumentoWord && temporizadorAjusteAncho !== null) return;
             clearTimeout(temporizadorAjusteAncho);
             temporizadorAjusteAncho = setTimeout(function () {
+                temporizadorAjusteAncho = null;
                 if (modalCerrado || !modal.isConnected) return;
-                ajustarDocxAlAncho();
+                ajustarWordAlAncho();
                 if (pdfDocumento && ajustarPdfAutomaticamente) renderizarPdfProtegido();
             }, 100);
         };
@@ -1821,11 +1706,15 @@ window.rutasLibreriasVisorNormateca = {
         modal.limpiarAjusteAnchoVisor = function () {
             clearTimeout(temporizadorAjusteAncho);
             observadorAnchoVisor?.disconnect();
+            observadorWord?.disconnect();
             window.removeEventListener('resize', programarAjusteAnchoVisor);
+            clearTimeout(temporizadorWord);
+            visorWord?.destroy();
+            visorWord = null;
         };
 
         const areaAjustable = esDocumentoPdf ? modal.querySelector('.pdf-protegido-scroll') :
-            extensionDocumento === 'docx' ? modal.querySelector('.content-office') : null;
+            esDocumentoWord ? modal.querySelector('.content-office') : null;
         if (areaAjustable) {
             if (typeof ResizeObserver === 'function') {
                 let anchoAnterior = areaAjustable.clientWidth;

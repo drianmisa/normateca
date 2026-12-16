@@ -28,5 +28,11 @@
     "version": "3.11.174",
     "origen": "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
     "sha256Original": "feabdf309770ed24bba31a5467836cdc8cf639c705af27d52b585b041bb8527b"
+  },
+  {
+    "archivo": "OFFICE-ENGINE-0.22.0.js",
+    "version": "0.22.0",
+    "origen": "https://cdn.jsdelivr.net/npm/@p10node/office-engine@0.22.0/dist/office-engine.embed.js",
+    "sha256Original": "7084e2f16906913b06f77082b1d0a14e9b8f158345fc15a7677799e6a0889b59"
   }
 ]
