@@ -305,7 +305,6 @@
 <script>
 window.rutasLibreriasVisorNormateca = {
     wordEngineUrl: "/documents/d/normateca/office-engine-0-22-0", // OFFICE-ENGINE-0.22.0.js
-    sheetJsUrl: "/documents/d/normateca/sheetjs-0-18-5",         // SHEETJS-0.18.5.js
     pdfJsUrl: "/documents/d/normateca/pdfjs-3-11-174",           // PDFJS-3.11.174.js
     pdfWorkerUrl: "/documents/d/normateca/pdf-worker-min",      // pdf.worker.min.js (versión 3.11.174)
 };
@@ -423,7 +422,7 @@ window.rutasLibreriasVisorNormateca = {
 
             /*
                   |--------------------------------------------------------------------------
-                  | ARCHIVOS WORD Y EXCEL
+                  | ARCHIVOS WORD
                   |--------------------------------------------------------------------------
                   |
                   | rutaArchivo es opcional. Si no se envía, se seguirá utilizando rutaPdf
@@ -440,9 +439,6 @@ window.rutasLibreriasVisorNormateca = {
             fechaCreacion: "",
             // Las rutas se configuran juntas al principio de este script.
             wordEngineUrl: window.rutasLibreriasVisorNormateca.wordEngineUrl,
-
-            sheetJsUrl:
-                window.rutasLibreriasVisorNormateca.sheetJsUrl,
 
             onCerrar: null,
             onBoton: null,
@@ -740,8 +736,7 @@ window.rutasLibreriasVisorNormateca = {
 
         const esDocumentoPdf = extensionDocumento === "pdf";
         const esDocumentoWord = ["doc", "docx"].includes(extensionDocumento);
-        const esDocumentoExcel = ["xls", "xlsx"].includes(extensionDocumento);
-        const esDocumentoOffice = esDocumentoWord || esDocumentoExcel;
+        const esDocumentoOffice = esDocumentoWord;
 
         const contenedor =
             data.contenedor === "body"
@@ -1061,14 +1056,7 @@ window.rutasLibreriasVisorNormateca = {
               <div class="office-documento-contenido"></div>
             </div>
           `
-                        : `
-            <div class="content-office">
-              <div class="office-documento-error">
-                El formato .${extensionDocumento || "desconocido"}
-                no es compatible con este visor.
-              </div>
-            </div>
-          `
+                        : ""
                 : ""
             }
     
@@ -1115,57 +1103,6 @@ window.rutasLibreriasVisorNormateca = {
     height: 70vh;
     border: 0;
     background: #fff;
-    }
-    
-    #modal-visor-documento .visor-excel-hojas {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    padding: 10px;
-    background: #fff;
-    border-bottom: 1px solid #dee2e6;
-    }
-    
-    #modal-visor-documento .visor-excel-hojas button {
-    border: 1px solid #0b5ed7;
-    border-radius: 4px;
-    background: #fff;
-    color: #0b5ed7;
-    padding: 5px 10px;
-    cursor: pointer;
-    }
-    
-    #modal-visor-documento .visor-excel-hojas button.activo {
-    background: #0b5ed7;
-    color: #fff;
-    }
-    
-    #modal-visor-documento .visor-excel-tabla {
-    padding: 12px;
-    overflow: auto;
-    }
-    
-    #modal-visor-documento .visor-excel-tabla table {
-    width: max-content;
-    min-width: 100%;
-    border-collapse: collapse;
-    background: #fff;
-    }
-    
-    #modal-visor-documento .visor-excel-tabla th,
-    #modal-visor-documento .visor-excel-tabla td {
-    border: 1px solid #ced4da;
-    padding: 6px 8px;
-    white-space: nowrap;
-    vertical-align: top;
-    }
-    
-    #modal-visor-documento .visor-excel-tabla th {
-    background: #f8f9fa;
-    font-weight: 600;
     }
     
     #modal-visor-documento .content-office-protegido,
@@ -1410,7 +1347,6 @@ window.rutasLibreriasVisorNormateca = {
 
             const rutas = {
                 OfficeEngine: data.wordEngineUrl,
-                XLSX: data.sheetJsUrl,
                 pdfjsLib: data.pdfJsUrl,
             };
             const ruta = rutas[nombre];
@@ -1596,86 +1532,6 @@ window.rutasLibreriasVisorNormateca = {
             }
         };
 
-        /* RENDERIZAR EXCEL XLS / XLSX */
-
-        const renderizarExcel = async function () {
-            const loader = modal.querySelector(".office-documento-loader");
-            const contenido = modal.querySelector(".office-documento-contenido");
-
-            try {
-                await cargarLibreriaPorRutaVisor(
-                    "XLSX",
-                    function () {
-                        return Boolean(window.XLSX && typeof window.XLSX.read === "function");
-                    }
-                );
-
-                const arrayBuffer = await obtenerArchivoComoArrayBuffer();
-                const libro = window.XLSX.read(arrayBuffer, {
-                    type: "array",
-                    cellDates: true,
-                });
-
-                if (modalCerrado || !modal.isConnected || !contenido) {
-                    return;
-                }
-
-                if (!libro.SheetNames || !libro.SheetNames.length) {
-                    throw new Error("El libro no contiene hojas.");
-                }
-
-                contenido.innerHTML = `
-    <div class="visor-excel-hojas"></div>
-    <div class="visor-excel-tabla"></div>
-    `;
-
-                const contenedorHojas = contenido.querySelector(".visor-excel-hojas");
-                const contenedorTabla = contenido.querySelector(".visor-excel-tabla");
-
-                const pintarHoja = function (nombreHoja, botonActivo) {
-                    const hoja = libro.Sheets[nombreHoja];
-
-                    contenedorHojas.querySelectorAll("button").forEach(function (boton) {
-                        boton.classList.remove("activo");
-                    });
-
-                    if (botonActivo) {
-                        botonActivo.classList.add("activo");
-                    }
-
-                    contenedorTabla.innerHTML = window.XLSX.utils.sheet_to_html(hoja, {
-                        id: "tabla-excel-visor",
-                        editable: false,
-                    });
-                };
-
-                libro.SheetNames.forEach(function (nombreHoja, indice) {
-                    const boton = document.createElement("button");
-                    boton.type = "button";
-                    boton.textContent = nombreHoja;
-
-                    boton.addEventListener("click", function () {
-                        pintarHoja(nombreHoja, boton);
-                    });
-
-                    contenedorHojas.appendChild(boton);
-
-                    if (indice === 0) {
-                        pintarHoja(nombreHoja, boton);
-                    }
-                });
-
-                if (loader) {
-                    loader.style.display = "none";
-                }
-            } catch (error) {
-                console.error("Error renderizando Excel:", error);
-                mostrarErrorOffice(
-                    "No fue posible visualizar el archivo Excel dentro del visor."
-                );
-            }
-        };
-
         const iniciarDocumentoOffice = function () {
             if (!esDocumentoOffice || !rutaDocumento) {
                 return;
@@ -1686,9 +1542,6 @@ window.rutasLibreriasVisorNormateca = {
                 return;
             }
 
-            if (["xls", "xlsx"].includes(extensionDocumento)) {
-                renderizarExcel();
-            }
         };
 
         const programarAjusteAnchoVisor = function () {
