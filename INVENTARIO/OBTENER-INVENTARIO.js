@@ -619,17 +619,7 @@
 
                 return `
           <a
-          href="#"
-          class="llamar-visor"
-          data-id="${fila.id ?? ""}"
-          data-id-archivo="${idDocumentoPrincipal}"
-          data-codigo="${fila.codigo ?? ""}"
-          data-titulo="${tituloSinExtensionDocumento(fila)}"
-          data-clasificacion="${fila.clasificacion ?? ""}"
-          data-vigencia="${fila.vigencia ?? ""}"
-          data-semaforo="${fila.semaforo ?? ""}"
-          data-tipo="${(fila.tipo ?? "").toUpperCase()}"
-            ${datosDocumentoVisor(fila)}
+          href="/web/normateca/detalle-inventario?id=${encodeURIComponent(fila.id ?? "")}"
           title="Ver documento"
           aria-label="Ver documento"
       >
