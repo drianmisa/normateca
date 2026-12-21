@@ -575,7 +575,7 @@
               </div>
             `;
                     }
-                    return `<a title="Ver detalle de norma" href="${enlaceDetalle}">Ver</a>`;
+                    return `<a class="btn btn-link p-0" title="Ver detalle de norma" href="${enlaceDetalle}">Ver</a>`;
                 }
 
                 if (tipo === "DOCUMENTOS" && tieneAdjuntos) {
@@ -619,6 +619,7 @@
 
                 return `
           <a
+          class="btn btn-link p-0"
           href="/web/normateca/detalle-inventario?id=${encodeURIComponent(fila.id ?? "")}"
           title="Ver documento"
           aria-label="Ver documento"
