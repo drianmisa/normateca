@@ -35,7 +35,7 @@
 
     function obtenerDetalleError(error) {
         const resultado = {
-            statusCode: 500,
+            statusCode: Number(error?.statusCode) || 500,
             message: error?.message || "Error desconocido al consultar los permisos",
         };
 
@@ -161,6 +161,24 @@
       */
 
     let normasGestion = [];
+    let clasificacionEnProceso = false;
+    let clasificacionesDesactualizadas = false;
+
+    function obtenerNormasClasificacion(clasificacion, normas = normasGestion) {
+        return normas.filter((norma) =>
+            normalizarBusquedaPermisos(norma.clasificacion).toUpperCase() === clasificacion
+        );
+    }
+
+    function actualizarChecksClasificacion() {
+        document.querySelectorAll(".check-permiso-clasificacion").forEach(function (check) {
+            const normas = obtenerNormasClasificacion(check.dataset.clasificacion);
+            const asignadas = normas.filter((norma) => norma.verPdfOriginal === true).length;
+            check.checked = normas.length > 0 && asignadas === normas.length;
+            check.indeterminate = false;
+            check.disabled = clasificacionEnProceso || clasificacionesDesactualizadas || !normas.length;
+        });
+    }
 
     function establecerNormasGestion(normas) {
         normasGestion = normas.map((norma) => ({
@@ -228,6 +246,7 @@
       */
 
     function actualizarResumenPermisos() {
+        actualizarChecksClasificacion();
         const resumen = document.querySelector("#resumen-permisos-cantidad");
 
         if (!resumen) {
@@ -510,6 +529,20 @@
                 El permiso asignable es Ver PDF. Los formatos adjuntos no se gestionan aquí.
               </p>
   
+              <div style="border: 1px solid #d9dce4; border-radius: 2px; padding: 12px 20px; margin-bottom: 12px;">
+                <div style="font-weight: 600; margin-bottom: 8px;">Asignar permisos por clasificación</div>
+                <div style="display: flex; flex-wrap: wrap; gap: 12px 30px;">
+                  <label style="display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: normal;">
+                    <input type="checkbox" class="check-permiso-clasificacion" data-clasificacion="RESTRINGIDA">
+                    Ver PDF · Todas las Restringidas
+                  </label>
+                  <label style="display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: normal;">
+                    <input type="checkbox" class="check-permiso-clasificacion" data-clasificacion="CONFIDENCIAL">
+                    Ver PDF · Todas las Confidenciales
+                  </label>
+                </div>
+              </div>
+
               <div id="lista-normas-permisos"></div>
             </div>
   
@@ -671,6 +704,14 @@
           */
 
         contenedor.onclick = function (event) {
+            const checkClasificacion = event.target.closest(".check-permiso-clasificacion");
+            if (checkClasificacion) {
+                event.preventDefault();
+                event.stopPropagation();
+                confirmarPermisosClasificacion(checkClasificacion);
+                return;
+            }
+
             /*
               |--------------------------------------------------------------------------
               | CANCELAR O REGRESAR
@@ -718,7 +759,9 @@
         statusCode,
         respuestaOperacion,
         detalleOperacion,
-        datosUsuario
+        datosUsuario,
+        metodo = "PUT",
+        nombreOperacion = "Actualizar permisos de normas"
     ) {
         if (!window.bitacoraService?.usuariosLog) {
             console.warn("[GESTIÓN PERMISOS] usuariosLog no está disponible");
@@ -726,8 +769,8 @@
         }
 
         await window.bitacoraService.usuariosLog(
-            "PUT",
-            "Actualizar permisos de normas",
+            metodo,
+            nombreOperacion,
             detalleOperacion,
             Number(statusCode) || 500,
             respuestaOperacion,
@@ -743,6 +786,157 @@
             },
             "Usuarios"
         );
+    }
+
+    function validarRespuestaPermisos(response, mensajeAlternativo) {
+        const resultado = response?.data;
+        const status = Number(resultado?.errorMessageDTO?.statusCode || resultado?.statusCode || response?.status || 500);
+        const statusHttp = Number(response?.status || status);
+        if (!response || response.ok === false || status >= 400 || statusHttp >= 400) {
+            const error = new Error(resultado?.errorMessageDTO?.message || resultado?.message ||
+                (typeof resultado === "string" ? resultado : mensajeAlternativo));
+            error.statusCode = status >= 400 ? status : statusHttp >= 400 ? statusHttp : 500;
+            throw error;
+        }
+        return status;
+    }
+
+    function confirmarPermisosClasificacion(check) {
+        const contenedor = document.querySelector("#tabla-dinamica");
+        const botonGuardar = contenedor?.querySelector("#btn-guardar-permisos");
+        if (clasificacionEnProceso || clasificacionesDesactualizadas || botonGuardar?.disabled) return;
+
+        const clasificacion = check.dataset.clasificacion;
+        if (!["RESTRINGIDA", "CONFIDENCIAL"].includes(clasificacion)) return;
+        const normas = obtenerNormasClasificacion(clasificacion);
+        if (!normas.length) return;
+        const asignar = !normas.every((norma) => norma.verPdfOriginal === true);
+        const nombreClasificacion = clasificacion === "RESTRINGIDA" ? "Restringida" : "Confidencial";
+        const datosUsuario = obtenerParametrosUsuario();
+        const usuarioId = String(datosUsuario.idUsuario || "").trim();
+        if (!/^[1-9]\d*$/.test(usuarioId)) {
+            setTimeout(actualizarChecksClasificacion, 0);
+            abrirModal({ paso: 2, tipo: "Error", titulo: "Error", contenido: "No se encontró un identificador válido del usuario.", btnAceptar: "Cerrar" });
+            return;
+        }
+
+        const cambiosPendientes = normasGestion.filter((norma) =>
+            norma.verPdf !== norma.verPdfOriginal || norma.descargar !== norma.descargarOriginal
+        ).map((norma) => ({ id: norma.id, clasificacion: norma.clasificacion, verPdf: norma.verPdf, descargar: norma.descargar }));
+        const controles = Array.from(contenedor.querySelectorAll('.gestion-permisos input[type="checkbox"], .gestion-permisos button'))
+            .map((control) => ({ control, disabled: control.disabled }));
+        clasificacionEnProceso = true;
+        controles.forEach(({ control }) => { control.disabled = true; });
+        let fase = "confirmando";
+        function vigente() {
+            return obtenerParametrosUsuario().idUsuario === datosUsuario.idUsuario && document.contains(contenedor) &&
+                Boolean(contenedor.querySelector(".gestion-permisos"));
+        }
+        function liberar() {
+            clasificacionEnProceso = false;
+            controles.forEach(({ control, disabled }) => { control.disabled = disabled; });
+            if (vigente()) actualizarChecksClasificacion();
+        }
+        function cancelar() {
+            if (fase !== "confirmando") return;
+            fase = "finalizado";
+            liberar();
+        }
+
+        // Esperar a que preventDefault restaure el checkbox antes de abrir el modal.
+        setTimeout(function () {
+            if (!vigente()) { cancelar(); return; }
+            actualizarChecksClasificacion();
+            try {
+                abrirModal({
+                    paso: 1,
+                    titulo: asignar ? "Asignar permisos por clasificación" : "Quitar permisos por clasificación",
+                    contenido: `¿Desea ${asignar ? "asignar" : "quitar"} el permiso Ver PDF ${asignar ? "a" : "de"} todas las normas de clasificación ${nombreClasificacion} para ${obtenerDatoUsuariosLog(datosUsuario.nombre || datosUsuario.usuario)}?`,
+                    btnAceptar: "Aceptar", btnCerrar: "Cancelar",
+                    onCancelar: cancelar, onCerrar: cancelar,
+                    onAceptar: async function (ok) {
+                        if (fase !== "confirmando") return;
+                        if (!ok || !vigente()) { cancelar(); return; }
+                        fase = "enviando";
+                        const metodo = asignar ? "POST" : "PUT";
+                        const nombreOperacion = asignar ? "Asignar permisos por clasificación" : "Quitar permisos por clasificación";
+                        const detalleOperacion = `${asignar ? "Asignación" : "Revocación"} del permiso Ver PDF para todas las normas de clasificación ${nombreClasificacion}, usuario ${obtenerDatoUsuariosLog(datosUsuario.nombre || datosUsuario.usuario)} (${obtenerDatoUsuariosLog(datosUsuario.usuario || datosUsuario.criterioBusqueda)}).`;
+                        let escrituraEnviada = false;
+                        let escrituraExitosa = false;
+                        let resultadoModal;
+                        async function registrar(status, mensaje) {
+                            try {
+                                await registrarBitacoraGuardarPermisos(status, mensaje, detalleOperacion, datosUsuario, metodo, nombreOperacion);
+                            } catch (error) {
+                                console.error("[GESTIÓN PERMISOS] No fue posible registrar la operación por clasificación:", error);
+                            }
+                        }
+                        window.mostrarLoaderPeticion?.();
+                        try {
+                            let permisos = [];
+                            if (!asignar) {
+                                sessionStorage.setItem("functional-id", CONFIGURACION_PERMISOS_NORMAS.functionalId);
+                                await window.tokenizerTransactionId();
+                                const consulta = await window.apiFetch("normativas", `/api/v1/administracion/usuarios/${encodeURIComponent(usuarioId)}/permisos/normas`);
+                                validarRespuestaPermisos(consulta, "No fue posible consultar las normas para quitar sus permisos.");
+                                const coincidencias = obtenerNormasClasificacion(clasificacion, obtenerDataResponse(consulta).map(normalizarNormaPermiso));
+                                if (!coincidencias.length) {
+                                    const error = new Error(`No se encontraron normas de clasificación ${nombreClasificacion} para actualizar.`);
+                                    error.statusCode = 404;
+                                    throw error;
+                                }
+                                if (coincidencias.some((norma) => !/^[1-9]\d*$/.test(String(norma.id)))) {
+                                    throw new Error("No se encontraron identificadores válidos para todas las normas de la clasificación.");
+                                }
+                                permisos = Array.from(new Map(coincidencias.map((norma) =>
+                                    [String(norma.id), { contenidoId: norma.id, verPdf: false, descargarPdf: false }]
+                                )).values());
+                            }
+                            sessionStorage.setItem("functional-id", nombreOperacion);
+                            await window.tokenizerTransactionId();
+                            escrituraEnviada = true;
+                            const response = asignar
+                                ? await window.apiPost("normativas", `/api/v1/administracion/usuarios/${encodeURIComponent(usuarioId)}/permisos/clasificacion`, { clasificacion })
+                                : await window.apiPut("normativas", `/api/v1/administracion/usuarios/${encodeURIComponent(usuarioId)}/permisos/normas`, { permisos });
+                            const status = validarRespuestaPermisos(response, "No fue posible actualizar los permisos por clasificación.");
+                            escrituraExitosa = true;
+                            const mensaje = response?.data?.message || (asignar ? "Permisos de visualización asignados correctamente." : "Permisos de visualización retirados correctamente.");
+                            await registrar(status, mensaje);
+                            resultadoModal = { paso: 2, tipo: "Aceptar", titulo: "Completado", contenido: mensaje, btnAceptar: "Cerrar" };
+                        } catch (error) {
+                            const detalleError = obtenerDetalleError(error);
+                            await registrar(detalleError.statusCode, detalleError.message);
+                            resultadoModal = { paso: 2, tipo: "Error", titulo: "Error", contenido: detalleError.message, btnAceptar: "Cerrar" };
+                        }
+
+                        try {
+                            // Volver a consultar también ante errores: el lote puede haber quedado parcialmente guardado.
+                            if (vigente() && (escrituraEnviada || !asignar)) {
+                                await obtenerPermisosNormasUsuario({
+                                    sinLoader: true,
+                                    conservarEnError: true,
+                                    cambiosPendientes: cambiosPendientes.filter((norma) => !escrituraExitosa ||
+                                        normalizarBusquedaPermisos(norma.clasificacion).toUpperCase() !== clasificacion),
+                                });
+                            }
+                        } catch (errorRecarga) {
+                            clasificacionesDesactualizadas = true;
+                            console.error("[GESTIÓN PERMISOS] No fue posible recargar los permisos:", errorRecarga);
+                            resultadoModal = { ...resultadoModal, tipo: "Error", titulo: escrituraExitosa ? "Permisos actualizados" : "Error",
+                                contenido: `${resultadoModal.contenido} No fue posible recargar la tabla. Vuelva a cargar la página para consultar el estado de los permisos.` };
+                        } finally {
+                            fase = "finalizado";
+                            liberar();
+                            window.ocultarLoaderPeticion?.();
+                        }
+                        if (vigente()) setTimeout(function () { if (vigente()) abrirModal(resultadoModal); }, 500);
+                    },
+                });
+            } catch (error) {
+                cancelar();
+                console.error("[GESTIÓN PERMISOS] No fue posible abrir la confirmación:", error);
+            }
+        }, 0);
     }
 
     function confirmarPermisosGuardados() {
@@ -921,12 +1115,12 @@
       |--------------------------------------------------------------------------
       */
 
-    async function obtenerPermisosNormasUsuario() {
+    async function obtenerPermisosNormasUsuario(opciones = {}) {
         const datosUsuario = obtenerParametrosUsuario();
 
         const usuarioId = String(datosUsuario.idUsuario || "").trim();
 
-        if (typeof window.mostrarLoaderPeticion === "function") {
+        if (!opciones.sinLoader && typeof window.mostrarLoaderPeticion === "function") {
             window.mostrarLoaderPeticion();
         }
 
@@ -958,7 +1152,7 @@
 
             const response = await window.apiFetch("normativas", endpoint);
 
-            if (response?.ok === false) {
+            if (response?.ok === false || Number(response?.data?.errorMessageDTO?.statusCode || response?.data?.statusCode) >= 400) {
                 throw new Error(
                     typeof response?.data === "string"
                         ? response.data
@@ -973,6 +1167,12 @@
             const normas = obtenerDataResponse(response).map(normalizarNormaPermiso);
 
             establecerNormasGestion(normas);
+            clasificacionesDesactualizadas = false;
+            (opciones.cambiosPendientes || []).forEach(function (cambio) {
+                const norma = normasGestion.find((item) => String(item.id) === String(cambio.id) &&
+                    normalizarBusquedaPermisos(item.clasificacion) === normalizarBusquedaPermisos(cambio.clasificacion));
+                if (norma) { norma.verPdf = cambio.verPdf; norma.descargar = cambio.descargar; }
+            });
             crearGestionPermisos();
             configurarEventosGestionPermisos();
 
@@ -989,9 +1189,11 @@
         } catch (error) {
             const detalleError = obtenerDetalleError(error);
 
-            establecerNormasGestion([]);
-            crearGestionPermisos();
-            configurarEventosGestionPermisos();
+            if (!opciones.conservarEnError) {
+                establecerNormasGestion([]);
+                crearGestionPermisos();
+                configurarEventosGestionPermisos();
+            }
 
             try {
                 await registrarBitacoraConsultaPermisos(
@@ -1011,9 +1213,10 @@
                 error
             );
 
+            if (opciones.conservarEnError) throw error;
             return [];
         } finally {
-            if (typeof window.ocultarLoaderPeticion === "function") {
+            if (!opciones.sinLoader && typeof window.ocultarLoaderPeticion === "function") {
                 window.ocultarLoaderPeticion();
             }
         }
