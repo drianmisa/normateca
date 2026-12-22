@@ -33,10 +33,10 @@
                     <div class="crear-documento-inventario-form-container">
 
                         <p class="crear-documento-inventario-leyenda">
-                            Formatos permitidos: .pdf, .docx, .xls, .xlsx, .pptx.
+                            Formatos permitidos: .pdf, .docx, .xlsx, .pptx.
                         </p>
 
-                        <input type="file" id="archivo-actualizar-documento-detalle" accept=".pdf,.doc,.docx,.xls,.xlsx"
+                        <input type="file" id="archivo-actualizar-documento-detalle" accept=".pdf,.docx,.xlsx,.pptx"
                             hidden>
 
                         <!-- ARCHIVO SELECCIONADO -->
@@ -574,9 +574,7 @@
         }
 
         function obtenerExtensionesFormatoDetalle() {
-            return agregarFormatoNormaDetalle
-                ? ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx"]
-                : ["pdf", "docx", "xls", "xlsx", "pptx"];
+            return ["pdf", "docx", "xlsx", "pptx"];
         }
 
         function validarArchivoActualizarDocumentoDetalle(archivo) {

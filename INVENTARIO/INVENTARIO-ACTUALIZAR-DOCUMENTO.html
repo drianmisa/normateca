@@ -535,7 +535,7 @@
                 ".leyenda-actualizar-formato, .formatos-permitidos-actualizar-formato, [data-etiqueta-formatos]"
             )
             .forEach(function (etiqueta) {
-                etiqueta.textContent = "Formatos permitidos: PDF, DOC y DOCX (.pdf, .doc, .docx).";
+                etiqueta.textContent = "Formatos permitidos: .pdf, .doc y .docx.";
             });
     }
 
@@ -682,10 +682,6 @@
          *
          * PUT /api/v1/inventario/documentos/{contenidoId}/archivo
          *
-         * Atributos admitidos en el botón:
-         * data-contenido-id="..."
-         * data-id-contenido="..."
-         * data-id="..."
          */
         const contenidoId =
             boton?.dataset?.contenidoId ||
