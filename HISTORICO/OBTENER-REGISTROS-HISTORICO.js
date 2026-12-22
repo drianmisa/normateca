@@ -872,6 +872,18 @@
         }));
     }
 
+    function formatearClasificacionHistorico(valor) {
+        const texto = String(valor ?? "")
+            .replace(/([a-záéíóúñ])([A-ZÁÉÍÓÚÑ])/g, "$1 $2")
+            .replace(/[_\s-]+/g, " ")
+            .trim()
+            .toLowerCase();
+
+        if (texto === "usointerno") return "Uso interno";
+        if (texto === "publica") return "Pública";
+        return texto.charAt(0).toUpperCase() + texto.slice(1);
+    }
+
     function crearFilasHistorico(registros) {
         return registros.map(function (item) {
             const estiloFila = estilosPermisoHistorico.get(item) || "";
@@ -885,7 +897,7 @@
           </td>
   
           <td style="${estiloFila}">
-            ${escaparHtml(item.clasificacion)}
+            ${escaparHtml(formatearClasificacionHistorico(item.clasificacion))}
           </td>
   
           <td style="${estiloFila}">
