@@ -268,6 +268,8 @@ async function cambiarRolUsuario(selectorRol) {
 
                     selectorRol.dataset.rolAnterior = datosUsuario.rolSeleccionado;
 
+                    selectorRol.dispatchEvent(new CustomEvent("rol-usuario-actualizado", { bubbles: true }));
+
                     window.ocultarLoaderPeticion();
 
                     /*************************************/

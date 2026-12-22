@@ -241,7 +241,8 @@
         }
 
         const filas = usuarios.map(function (usuario) {
-            const puedeAsignarPermisos = usuario.activo === true && usuario.registradoLiferay === true;
+            const puedeAsignarPermisos = usuario.activo === true && usuario.registradoLiferay === true &&
+                String(usuario.rol ?? "").trim().toLowerCase() !== "administrador";
             const urlPermisos =
                 "/web/normateca/administracion-permisos" +
                 `?criterioBusqueda=${encodeURIComponent(usuario.criterioBusqueda)}` +
@@ -584,10 +585,13 @@
     const switchesEnProceso = new WeakSet();
 
     function actualizarBotonPermisosFila(switchUsuario, activo) {
-        const boton = switchUsuario.closest("tr")?.querySelector(".btn-asignar-permisos-usuario");
+        const fila = switchUsuario.closest("tr");
+        const boton = fila?.querySelector(".btn-asignar-permisos-usuario");
         if (!boton) return;
 
-        const puedeAsignarPermisos = activo === true && boton.dataset.registradoLiferay === "true";
+        const rol = fila.querySelector(".selector-rol-usuario")?.dataset.rol || "";
+        const puedeAsignarPermisos = activo === true && boton.dataset.registradoLiferay === "true" &&
+            String(rol).trim().toLowerCase() !== "administrador";
         boton.classList.toggle("disabled", !puedeAsignarPermisos);
         boton.setAttribute("aria-disabled", String(!puedeAsignarPermisos));
         if (puedeAsignarPermisos) {
@@ -606,6 +610,13 @@
             boton.style.setProperty("cursor", "not-allowed");
         }
     }
+
+    document.addEventListener("rol-usuario-actualizado", function (event) {
+        const switchUsuario = event.target.closest("tr")?.querySelector(".switch-activo-usuario");
+        if (switchUsuario) {
+            actualizarBotonPermisosFila(switchUsuario, switchUsuario.dataset.activoAnterior === "true");
+        }
+    });
 
     function obtenerDato(valor) {
         return String(valor ?? "").trim() || "Sin dato";
