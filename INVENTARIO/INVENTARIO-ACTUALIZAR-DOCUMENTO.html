@@ -25,6 +25,10 @@
                     <strong class="nombre-formato-asociado" hidden></strong>
                 </div>
 
+                <p class="descripcion-actualizar-formato formatos-permitidos-actualizar-formato">
+                    Formatos permitidos: .pdf, .doc y .docx.
+                </p>
+
                 <div class="fila-seleccion-actualizar-formato">
                     <button type="button" class="btn-seleccionar-actualizar-formato">
                         Seleccionar archivo
@@ -243,6 +247,7 @@
         color: #666;
         font-size: 14px;
         overflow-wrap: anywhere;
+        text-transform: none;
     }
 
     [id^="modalActualizarFormato_"].modal-actualizar-formato .btn-limpiar-actualizar-formato {
@@ -481,6 +486,12 @@
     function validarArchivoActualizarFormato(archivo) {
         if (!archivo) {
             throw new Error("Debes seleccionar un archivo.");
+        }
+
+        if (archivo.size > 100 * 1024 * 1024) {
+            throw new Error(
+                "El archivo supera el límite de 100 MB permitido. Seleccione un archivo de menor tamaño."
+            );
         }
 
         const nombre = String(archivo.name || "").toLowerCase();

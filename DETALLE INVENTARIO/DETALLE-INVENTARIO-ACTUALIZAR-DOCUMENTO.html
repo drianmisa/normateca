@@ -33,8 +33,7 @@
                     <div class="crear-documento-inventario-form-container">
 
                         <p class="crear-documento-inventario-leyenda">
-                            Para actualizar el documento selecciona o arrastra un archivo en formato
-                            .pdf, .pptx, .docx, .xls o .xlsx.
+                            Formatos permitidos: .pdf, .docx, .xls, .xlsx, .pptx.
                         </p>
 
                         <input type="file" id="archivo-actualizar-documento-detalle" accept=".pdf,.doc,.docx,.xls,.xlsx"
@@ -280,6 +279,7 @@
         font-size: 15px;
         text-overflow: ellipsis;
         white-space: nowrap;
+        text-transform: none;
     }
 
 
@@ -584,6 +584,12 @@
                 throw new Error("Selecciona un archivo.");
             }
 
+            if (archivo.size > 100 * 1024 * 1024) {
+                throw new Error(
+                    "El archivo supera el límite de 100 MB permitido. Seleccione un archivo de menor tamaño."
+                );
+            }
+
             const extensionesPermitidas = obtenerExtensionesFormatoDetalle();
 
             const extension = String(archivo.name || "")
@@ -689,11 +695,7 @@
                 ? "Agregar formato adjunto"
                 : agregarFormatoDocumentoDetalle ? "Cargar documento adjunto" : "Actualizar documento";
             const leyenda = modal.querySelector(".crear-documento-inventario-leyenda");
-            if (leyenda) leyenda.textContent = agregarFormatoNormaDetalle
-                ? `Selecciona o arrastra el archivo que deseas agregar como formato adjunto de la norma en formato ${formatosPermitidos.join(", ")}.`
-                : agregarFormatoDocumentoDetalle
-                    ? `Selecciona o arrastra el documento adjunto en formato ${formatosPermitidos.join(", ")}.`
-                    : "Para actualizar el documento selecciona o arrastra un archivo en formato .pdf, .pptx, .docx, .xls o .xlsx.";
+            if (leyenda) leyenda.textContent = `Formatos permitidos: ${formatosPermitidos.join(", ")}.`;
 
             contenidoIdActualizarDocumentoDetalle = Number(contenidoId) || null;
 
